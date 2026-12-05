@@ -63,7 +63,7 @@ def sql(service, query):
 # CPU-tracked containers per architecture (compose service names).
 CPU_SERVICES = {
     "mono": ("mono-a", "mono-b", "mono-db", "mono-redis"),
-    "rest": ("order", "inventory-a", "inventory-b", "order-db", "inventory-db", "dist-redis"),
+    "rest": ("order-a", "order-b", "inventory-a", "inventory-b", "order-db", "inventory-db", "dist-redis"),
 }
 
 
@@ -137,7 +137,7 @@ def trial(arch, mode, vus, rep, seconds):
     folder = out / f"{mode}-{vus}-{rep}-{arch}"
     folder.mkdir()
     reset(arch)
-    urls = "http://order:8080" if arch == "rest" else "http://mono-a:8080,http://mono-b:8080"
+    urls = "http://order-a:8080,http://order-b:8080" if arch == "rest" else "http://mono-a:8080,http://mono-b:8080"
     sampler = CpuSampler(arch)
     sampler.start()
     with (folder / "console.txt").open("w") as log:
