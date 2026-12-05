@@ -26,6 +26,8 @@ parser.add_argument("--vus", default="20,100,200", help="các mức VU, cách nh
 parser.add_argument("--reps", type=int, default=3, help="số lượt đo mỗi tổ hợp")
 parser.add_argument("--modes", default="ATOMIC,PESSIMISTIC,OPTIMISTIC,REDIS")
 parser.add_argument("--archs", default="mono,rest")
+parser.add_argument("--compose", default="load-test/benchmark/compose.yml",
+                    help="tệp Compose; các service order* (trừ order-db) là các node Order")
 args = parser.parse_args()
 modes = [m.strip().upper() for m in args.modes.split(",") if m.strip()]
 archs = [a.strip() for a in args.archs.split(",") if a.strip()]
@@ -39,7 +41,11 @@ if not vus_levels or min(vus_levels) < 1 or args.reps < 1 or args.seconds < 1 or
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=False)
 project = "k6-" + uuid.uuid4().hex[:10]
-compose = ["docker", "compose", "-p", project, "-f", "load-test/benchmark/compose.yml"]
+compose = ["docker", "compose", "-p", project, "-f", args.compose]
+services = subprocess.check_output([*compose, "config", "--services"], text=True).split()
+order_nodes = sorted(s for s in services if s.startswith("order") and s != "order-db")
+if not order_nodes:
+    parser.error("--compose không có service Order")
 opening = {str(i): 100000 for i in range(1, 33)}
 results = []
 
@@ -70,7 +76,7 @@ def sql(service, query):
 # CPU-tracked containers per architecture (compose service names).
 CPU_SERVICES = {
     "mono": ("mono-a", "mono-b", "mono-db", "mono-redis"),
-    "rest": ("order-a", "order-b", "inventory-a", "inventory-b", "order-db", "inventory-db", "dist-redis"),
+    "rest": (*order_nodes, "inventory-a", "inventory-b", "order-db", "inventory-db", "dist-redis"),
 }
 
 
@@ -144,7 +150,7 @@ def trial(arch, mode, vus, rep, seconds):
     folder = out / f"{mode}-{vus}-{rep}-{arch}"
     folder.mkdir()
     reset(arch)
-    urls = "http://order-a:8080,http://order-b:8080" if arch == "rest" else "http://mono-a:8080,http://mono-b:8080"
+    urls = ",".join(f"http://{n}:8080" for n in order_nodes) if arch == "rest" else "http://mono-a:8080,http://mono-b:8080"
     sampler = CpuSampler(arch)
     sampler.start()
     with (folder / "console.txt").open("w") as log:
@@ -336,6 +342,9 @@ try:
     env["compose"] = run(["docker", "compose", "version"])
     env["warmup"] = {"vus": args.warmup_vus, "seconds": args.warmup_seconds}
     env["measure"] = {"vus": vus_levels, "reps": args.reps, "seconds": args.seconds}
+    env["compose_file"] = args.compose
+    env["compose_images"] = run([*compose, "config", "--images"])
+    env["order_nodes"] = order_nodes
     env["modes"] = modes
     env["archs"] = archs
     (out / "environment.json").write_text(json.dumps(env, indent=2))
