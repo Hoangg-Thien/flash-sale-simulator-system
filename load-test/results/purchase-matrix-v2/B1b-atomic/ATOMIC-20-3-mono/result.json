@@ -1,0 +1,47 @@
+{
+  "arch": "mono",
+  "mode": "ATOMIC",
+  "vus": 20,
+  "rep": 3,
+  "seconds": 10,
+  "http": {
+    "201": 4874
+  },
+  "total": 4874,
+  "accepted_rps": 484.49304174950294,
+  "confirmed_rps": 484.49304174950294,
+  "http_rps": 484.49304174950294,
+  "error_rate": 0.0,
+  "outcomes": {
+    "SUCCESS": 4874
+  },
+  "confirmed": 4874,
+  "accepted_to_terminal_ms": [],
+  "unmatched_202": 0,
+  "latency_ms": {
+    "min": 2.93092,
+    "avg": 40.82605484878946,
+    "med": 38.901514,
+    "p(95)": 91.88210935,
+    "p(99)": 144.1800797599999,
+    "max": 252.373645
+  },
+  "cpu_mean_pct": {
+    "mono-a": 145.5,
+    "mono-b": 144.9,
+    "mono-db": 67.7,
+    "mono-redis": 0.4
+  },
+  "cpu_median_1s_pct": {
+    "mono-a": 149.8,
+    "mono-b": 150.0,
+    "mono-db": 70.1,
+    "mono-redis": 0.5
+  },
+  "verification": {
+    "issues": [],
+    "pending_ids": []
+  },
+  "stock_remaining": 3195126,
+  "balance_delta": 0
+}

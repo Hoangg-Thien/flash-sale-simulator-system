@@ -1,0 +1,5 @@
+# Raw k6 samples and DB snapshots are published as a GitHub Release asset, not stored in Git.
+*.gz
+*.xz
+*.tar
+console.txt

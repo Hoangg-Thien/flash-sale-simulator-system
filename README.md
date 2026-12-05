@@ -69,17 +69,33 @@ Maven cần Java 21 và Docker để chạy Testcontainers. Tùy chọn `--recov
 
 ## Kết quả kiểm chứng
 
-**72 lượt đo, 237.961 yêu cầu HTTP, không có sai lệch tồn kho** và không còn đơn `PENDING` cuối mỗi lượt. Trong diễn tập dừng Inventory và khởi động lại Order, **96/96 đơn đang chờ** được xác nhận. Ở lượt lặp với gián đoạn kéo dài qua nhiều chu kỳ đối soát, đơn lâu nhất hoàn tất sau **27,87 giây**. [Kết quả kiểm thử độ tin cậy](docs/KIEM_THU_DO_TIN_CAY.md)
+**72 lượt đo, 323.406 yêu cầu HTTP, không có sai lệch tồn kho** và không còn đơn `PENDING` cuối mỗi lượt. Trong diễn tập dừng Inventory và khởi động lại Order, **96/96 đơn đang chờ** được xác nhận. Ở lượt lặp với gián đoạn kéo dài qua nhiều chu kỳ đối soát, đơn lâu nhất hoàn tất sau **27,87 giây**. [Kết quả kiểm thử độ tin cậy](docs/KIEM_THU_DO_TIN_CAY.md)
 
-Thông lượng xác nhận trung vị của ba lượt, chế độ ATOMIC, tính theo đơn đã commit mỗi giây.
+Thông lượng xác nhận ở chế độ ATOMIC, 200 VU, tính theo đơn đã commit mỗi giây, khi JVM đã nóng: làm nóng 300 giây ở 200 VU, rồi trung vị của 5 lượt 60 giây (min–max trong ngoặc). Hai kiến trúc dùng cùng ngân sách 3 CPU / 1.536 MiB cho JVM. Monolith chạy xen kẽ trong cùng phiên với từng bước.
 
-| VU | Monolith | Order + Inventory |
-| ---: | ---: | ---: |
-| 20 | 359,7 | 116,0 |
-| 100 | 484,5 | 170,7 |
-| 200 | 663,9 | 212,2 |
+| Bước của hai dịch vụ | Order + Inventory | Monolith cùng phiên |
+| --- | ---: | ---: |
+| B0: chiến dịch đầu, 1 Order, luồng mua còn đọc lại đơn qua Hibernate | 586,6 (578,3–613,7) | 1.908,3 |
+| B2: bỏ các lệnh đọc Hibernate thừa, vẫn 1 Order | 1.047,1 (1.006,7–1.080,9) | 1.887,1 |
+| B3: B2 và chạy 2 Order | 1.108,3 (999,3–1.141,0) | 1.852,5 |
 
-Monolith có thông lượng xác nhận cao hơn ở cả 12 tổ hợp chế độ khóa và mức tải. Tách dịch vụ xác định rõ chủ sở hữu tồn kho. Mỗi lượt mua cần thêm một chặng HTTP và các giao dịch riêng. Vận hành cần thêm đối soát, bù trừ và sao lưu đồng bộ hai DB. Benchmark chạy ngắn trên một máy Docker với tải vòng kín. Cấu hình Compose dành cho chạy thử cục bộ. Khả năng mở rộng đa máy, chuyển đổi dự phòng PostgreSQL và thời gian phục hồi khi mất kết nối kéo dài vẫn cần kiểm chứng. [Phương pháp, số liệu gốc và cách tái hiện](docs/benchmarks/README.md)
+- **Kết quả.** Khi đã nóng, hai dịch vụ tăng từ 586,6 lên 1.108,3 đơn/s, gấp 1,89 lần. Monolith cùng phiên đạt 1.852,5–1.908,3 và vẫn cao hơn ở mọi bước.
+- **Nguyên nhân và cách sửa.** Order bão hòa 1 CPU vì các lệnh đọc dư qua Hibernate trong luồng mua. Bỏ các lệnh đó (B2) đem lại khoảng 88% mức tăng. Order thứ hai chỉ thêm 61,2 đơn/s, nằm trong độ dao động giữa các lượt, vì order_db đã dùng 99% của 1 CPU. Pool kết nối HTTP không giúp nên đã hoàn tác. [Các bước và số đo](load-test/results/purchase-matrix-v2/README.md)
+- **Không ghi tỷ số.** Khi đã nóng, cả hai bên bị PostgreSQL giới hạn, nhưng order_db có 1 CPU còn mono-db có 2. [Điều tra monolith](load-test/results/purchase-matrix-v2/mono-investigation/README.md)
+- **Giới hạn của phép đo.** Một máy, Docker, tải vòng kín. Hai đợt cùng giao thức cho B3 lần lượt 1.024,4 và 1.108,3. Chưa kiểm chứng đa máy, chuyển đổi dự phòng PostgreSQL và mất kết nối kéo dài. [Phương pháp, số liệu gốc và cách tái hiện](docs/benchmarks/README.md)
+
+<details>
+<summary>Lịch sử: lượt 10 giây, khi JVM còn lạnh</summary>
+
+Số dưới đây là trung vị của ba lượt 10 giây sau 15 giây làm nóng ở 100 VU. Ở giao thức này JVM chưa nóng hẳn, nên số thấp hơn và dao động giữa các đợt (cùng cấu hình B3 cho 667,7 và 560,1). Giao thức lạnh cũng phóng đại mức tăng: B0 → B3 là 216,6 → 667,7, gấp 3,08 lần, trong đó Order thứ hai chiếm 45%. Khi đã nóng, mức tăng là 1,89 lần và Order thứ hai chỉ chiếm khoảng 12%. Ở lượt 10 giây, Inventory chạm trần CPU, còn một JVM monolith kẹt ở pool kết nối. Cột cuối là chiến dịch đầu (cấu hình B0).
+
+| VU | Monolith | Order + Inventory (B3) | Order + Inventory, chiến dịch đầu |
+| ---: | ---: | ---: | ---: |
+| 20 | 482,8 | 251,8 | 116,0 |
+| 100 | 505,0 | 473,9 | 170,7 |
+| 200 | 666,0 | 560,1 | 212,2 |
+
+</details>
 
 ## Tài liệu và mốc Git
 
