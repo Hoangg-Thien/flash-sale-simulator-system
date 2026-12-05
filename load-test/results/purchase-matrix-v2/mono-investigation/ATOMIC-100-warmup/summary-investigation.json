@@ -1,0 +1,198 @@
+{
+  "vus": 100,
+  "warmup": true,
+  "k6_requests_per_target": {
+    "http://mono-a:8080": 1474,
+    "http://mono-b:8080": 1473
+  },
+  "k6_latency_per_target_ms": {
+    "http://mono-a:8080": {
+      "n": 1474,
+      "p50": 450.929912,
+      "mean": 525.4
+    },
+    "http://mono-b:8080": {
+      "n": 1473,
+      "p50": 440.920811,
+      "mean": 505.5
+    }
+  },
+  "server": {
+    "mono-a": {
+      "requests": {
+        "COUNT": 1474.0,
+        "TOTAL_TIME": 730.8994,
+        "MAX": 2.105140746
+      },
+      "hikari_acquire": {
+        "COUNT": 4434.0,
+        "TOTAL_TIME": 517.5129,
+        "MAX": 1.198881964
+      },
+      "hikari_usage": {
+        "COUNT": 4434.0,
+        "TOTAL_TIME": 136.514,
+        "MAX": 0.479
+      },
+      "hikari_max": {
+        "VALUE": 10.0
+      },
+      "gc_pause": {
+        "COUNT": 11.0,
+        "TOTAL_TIME": 0.265,
+        "MAX": 0.105
+      },
+      "gc_overhead": {
+        "VALUE": 0.015526318073063932
+      },
+      "threads_live": {
+        "VALUE": 113.0
+      },
+      "tomcat_busy": {}
+    },
+    "mono-b": {
+      "requests": {
+        "COUNT": 1473.0,
+        "TOTAL_TIME": 695.7957,
+        "MAX": 2.081673799
+      },
+      "hikari_acquire": {
+        "COUNT": 4431.0,
+        "TOTAL_TIME": 487.2678,
+        "MAX": 1.097223747
+      },
+      "hikari_usage": {
+        "COUNT": 4431.0,
+        "TOTAL_TIME": 134.072,
+        "MAX": 0.405
+      },
+      "hikari_max": {
+        "VALUE": 10.0
+      },
+      "gc_pause": {
+        "COUNT": 12.0,
+        "TOTAL_TIME": 0.212,
+        "MAX": 0.104
+      },
+      "gc_overhead": {
+        "VALUE": 0.012289432319701523
+      },
+      "threads_live": {
+        "VALUE": 106.0
+      },
+      "tomcat_busy": {}
+    }
+  },
+  "cpu_median_1s": {
+    "mono-a": 149.9,
+    "mono-b": 150.1,
+    "mono-db": 55.3
+  },
+  "hikari_median_1s": {
+    "mono-a": 36.0,
+    "mono-b": 36.0,
+    "mono-a_active": 10.0,
+    "mono-b_active": 10.0
+  },
+  "pg_avg_sessions": [
+    {
+      "node": "mono-b",
+      "state": "idle in transaction",
+      "wait_type": "Client",
+      "wait_event": "ClientRead",
+      "avg_sessions": 5.64
+    },
+    {
+      "node": "mono-a",
+      "state": "idle in transaction",
+      "wait_type": "Client",
+      "wait_event": "ClientRead",
+      "avg_sessions": 4.91
+    },
+    {
+      "node": "mono-a",
+      "state": "idle",
+      "wait_type": "Client",
+      "wait_event": "ClientRead",
+      "avg_sessions": 3.91
+    },
+    {
+      "node": "mono-b",
+      "state": "idle",
+      "wait_type": "Client",
+      "wait_event": "ClientRead",
+      "avg_sessions": 3.67
+    },
+    {
+      "node": "mono-b",
+      "state": "active",
+      "wait_type": "Lock",
+      "wait_event": "transactionid",
+      "avg_sessions": 0.67
+    },
+    {
+      "node": "mono-a",
+      "state": "active",
+      "wait_type": "Lock",
+      "wait_event": "transactionid",
+      "avg_sessions": 0.48
+    },
+    {
+      "node": "mono-a",
+      "state": "idle in transaction",
+      "wait_type": "-",
+      "wait_event": "-",
+      "avg_sessions": 0.24
+    },
+    {
+      "node": "mono-a",
+      "state": "active",
+      "wait_type": "-",
+      "wait_event": "-",
+      "avg_sessions": 0.15
+    },
+    {
+      "node": "mono-a",
+      "state": "idle",
+      "wait_type": "-",
+      "wait_event": "-",
+      "avg_sessions": 0.12
+    },
+    {
+      "node": "mono-a",
+      "state": "active",
+      "wait_type": "Lock",
+      "wait_event": "tuple",
+      "avg_sessions": 0.06
+    },
+    {
+      "node": "mono-a",
+      "state": "active",
+      "wait_type": "Client",
+      "wait_event": "ClientRead",
+      "avg_sessions": 0.06
+    },
+    {
+      "node": "mono-a",
+      "state": "active",
+      "wait_type": "LWLock",
+      "wait_event": "WALWrite",
+      "avg_sessions": 0.03
+    },
+    {
+      "node": "mono-b",
+      "state": "active",
+      "wait_type": "Lock",
+      "wait_event": "tuple",
+      "avg_sessions": 0.03
+    },
+    {
+      "node": "mono-a",
+      "state": "active",
+      "wait_type": "LWLock",
+      "wait_event": "LockManager",
+      "avg_sessions": 0.03
+    }
+  ],
+  "pg_samples": 33
+}
