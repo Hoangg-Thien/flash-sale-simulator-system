@@ -104,7 +104,72 @@ CPU lấy từ `usage_usec` của cgroup v2 mỗi giây trong lúc k6 chạy (c�
 
 Ở 100–200 VU, thường chỉ một JVM monolith chạm trần 150%, JVM còn lại ở 60–75%. [Điều tra riêng](mono-investigation/README.md) cho thấy k6 chia đều request. JVM bị kẹt chờ pool 10 kết nối và giữ mỗi kết nối lâu gấp khoảng 4 lần JVM kia. Khóa dòng PostgreSQL không phải giới hạn, và khoảng một phần tư CPU của JVM vẫn dùng cho JIT. Vì hai kiến trúc không cùng bão hòa CPU, tài liệu không ghi tỷ số giữa chúng, chỉ ghi số tuyệt đối.
 
+Đây là hiện tượng của lượt ngắn, khi JVM còn lạnh. Khi đã làm nóng đủ, cả hai JVM đều dùng 133–150% CPU (xem [lượt dài](#lượt-dài-ở-atomic-200-vu)).
+
 Trong đợt B3 và chiến dịch đầy đủ, trên máy có trình duyệt của người dùng chạy song song (khoảng 0,3–0,4 của một trong 12 luồng). Mốc monolith B3 không đổi so với B2 (438,8 so với 438,9 ở 20 VU).
+
+## Lượt dài ở ATOMIC 200 VU
+
+Lý do: lượt 10 giây cho số khác nhau giữa các đợt (667,7 ở ablation B3 so với 560,1 ở chiến dịch đầy đủ), và JIT vẫn chiếm khoảng 25% CPU sau 15 giây làm nóng. Cấu hình B3, cùng máy. Mỗi lượt đo 60 giây, 5 lượt mỗi kiến trúc, xen kẽ mono và rest, làm nóng ở 200 VU. Mọi lượt đều qua đối soát của `run.py`. Tồn kho không phải giới hạn: tồn đầu 100.000 mỗi SKU. Lượt bán nhiều nhất là lượt làm nóng 300 giây của monolith, khoảng 8.300 mỗi SKU. Mọi phản hồi đều là 201/202.
+
+```bash
+python3 -B load-test/benchmark/run.py DIR --modes ATOMIC --vus 200 --reps 5 --seconds 60 --warmup-seconds 60 --warmup-vus 200
+```
+
+**Làm nóng 60 giây** ([long-atomic-200/](long-atomic-200/)). Số không ổn định. Thông lượng tăng đều qua các lượt ở cả hai kiến trúc, vì JVM và cache tiếp tục nóng lên trong vài phút đầu chịu tải:
+
+| Lượt | Chế độ | Kiến trúc | Xác nhận/s | HTTP p50/p95 (ms) | CPU % của 1 lõi, trung vị theo giây |
+|---|---|---|---:|---:|---|
+| làm nóng | ATOMIC | mono | 338,8 | 393/1879 | mono-a 150, mono-b 150, mono-db 59 |
+| làm nóng | ATOMIC | rest | 239,3 | 299/2907 | order-a 63, order-b 62, inventory-a 50, inventory-b 50, order-db 30, inventory-db 21 |
+| 1 | ATOMIC | mono | 555,2 | 22/1315 | mono-a 60, mono-b 150, mono-db 76 |
+| 1 | ATOMIC | rest | 487,0 | 183/1504 | order-a 36, order-b 37, inventory-a 50, inventory-b 50, order-db 52, inventory-db 31 |
+| 2 | ATOMIC | rest | 634,8 | 105/1109 | order-a 44, order-b 43, inventory-a 50, inventory-b 50, order-db 63, inventory-db 38 |
+| 2 | ATOMIC | mono | 825,2 | 11/901 | mono-a 72, mono-b 150, mono-db 99 |
+| 3 | ATOMIC | mono | 1582,5 | 13/487 | mono-a 131, mono-b 150, mono-db 185 |
+| 3 | ATOMIC | rest | 958,0 | 117/684 | order-a 61, order-b 61, inventory-a 49, inventory-b 38, order-db 98, inventory-db 49 |
+| 4 | ATOMIC | rest | 1089,5 | 115/500 | order-a 65, order-b 67, inventory-a 39, inventory-b 39, order-db 99, inventory-db 55 |
+| 4 | ATOMIC | mono | 1697,5 | 21/435 | mono-a 150, mono-b 135, mono-db 188 |
+| 5 | ATOMIC | mono | 1760,4 | 35/406 | mono-a 150, mono-b 137, mono-db 192 |
+| 5 | ATOMIC | rest | 926,0 | 127/600 | order-a 55, order-b 55, inventory-a 32, inventory-b 33, order-db 99, inventory-db 47 |
+
+Rest: 926,0 (487,0–1089,5, rộng 65% trung vị). Mono: 1582,5 (555,2–1760,4, rộng 76% trung vị). Khoảng min–max rộng hơn lượt 10 giây, nhưng do xu hướng tăng, không phải nhiễu ngẫu nhiên.
+
+**Làm nóng 300 giây** ([long-atomic-200-warm300/](long-atomic-200-warm300/)). Đây là đợt thêm, không có trong yêu cầu ban đầu. Đợt này chạy để kiểm tra số có đứng lại sau khi làm nóng đủ hay không. Trong đợt này, trình duyệt của người dùng được mở lại trên máy đo (từ đầu đợt).
+
+| Lượt | Chế độ | Kiến trúc | Xác nhận/s | HTTP p50/p95 (ms) | CPU % của 1 lõi, trung vị theo giây |
+|---|---|---|---:|---:|---|
+| làm nóng | ATOMIC | mono | 885,1 | 35/989 | mono-a 116, mono-b 150, mono-db 90 |
+| làm nóng | ATOMIC | rest | 631,6 | 102/1297 | order-a 49, order-b 50, inventory-a 50, inventory-b 39, order-db 58, inventory-db 36 |
+| 1 | ATOMIC | mono | 1606,1 | 36/462 | mono-a 149, mono-b 136, mono-db 189 |
+| 1 | ATOMIC | rest | 995,1 | 103/602 | order-a 64, order-b 64, inventory-a 37, inventory-b 41, order-db 99, inventory-db 53 |
+| 2 | ATOMIC | rest | 1145,9 | 109/488 | order-a 66, order-b 66, inventory-a 37, inventory-b 38, order-db 99, inventory-db 56 |
+| 2 | ATOMIC | mono | 1747,6 | 20/421 | mono-a 150, mono-b 134, mono-db 190 |
+| 3 | ATOMIC | mono | 1723,0 | 25/426 | mono-a 150, mono-b 135, mono-db 191 |
+| 3 | ATOMIC | rest | 949,0 | 106/601 | order-a 57, order-b 57, inventory-a 33, inventory-b 33, order-db 99, inventory-db 48 |
+| 4 | ATOMIC | rest | 1024,4 | 106/578 | order-a 58, order-b 57, inventory-a 33, inventory-b 33, order-db 99, inventory-db 50 |
+| 4 | ATOMIC | mono | 1834,7 | 13/404 | mono-a 150, mono-b 133, mono-db 191 |
+| 5 | ATOMIC | mono | 1736,7 | 61/399 | mono-a 150, mono-b 138, mono-db 193 |
+| 5 | ATOMIC | rest | 1070,5 | 102/515 | order-a 64, order-b 63, inventory-a 36, inventory-b 36, order-db 99, inventory-db 54 |
+
+Rest: 1024,4 (949,0–1145,9, rộng 19% trung vị). Mono: 1736,7 (1606,1–1834,7, rộng 13% trung vị). So sánh, lượt 10 giây của chiến dịch đầy đủ ở ATOMIC 200 VU: rest 560,1 (508,5–596,0, rộng 16% trung vị), mono 666,0 (601,4–734,7, rộng 20% trung vị).
+
+Khi đã nóng, giới hạn chuyển sang PostgreSQL ở cả hai phía. order_db ở 99% của 1 CPU, mono-db ở khoảng 190% của 2 CPU. Order chỉ dùng 57–66% mỗi node, Inventory 33–41%. Hai JVM monolith đều ở 133–150%, nên hiện tượng một JVM kẹt ở pool trong [điều tra monolith](mono-investigation/README.md) là hiện tượng của lượt ngắn, khi JVM còn lạnh. Hai DB có ngân sách khác nhau (1 CPU so với 2 CPU), nên tỷ số giữa hai kiến trúc ở trạng thái này phản ánh cách chia CPU cho DB, không phải chi phí của kiến trúc.
+
+Mọi số 10 giây trong thư mục này, gồm B0–B3 và chiến dịch đầy đủ, đo khi JVM chưa nóng hẳn. So sánh trước/sau giữa các bước vẫn hợp lệ vì cùng một quy trình đo. Không nên đặt các số đó cạnh số của lượt dài.
+
+**Phụ: monolith PESSIMISTIC 200 VU, làm nóng 60 giây** ([long-pessimistic-200-mono/](long-pessimistic-200-mono/)):
+
+| Lượt | Chế độ | Kiến trúc | Xác nhận/s | HTTP p50/p95 (ms) | CPU % của 1 lõi, trung vị theo giây |
+|---|---|---|---:|---:|---|
+| làm nóng | PESSIMISTIC | mono | 414,7 | 350/1447 | mono-a 150, mono-b 150, mono-db 65 |
+| 1 | PESSIMISTIC | mono | 595,2 | 28/1275 | mono-a 150, mono-b 60, mono-db 79 |
+| 2 | PESSIMISTIC | mono | 894,2 | 11/826 | mono-a 150, mono-b 74, mono-db 104 |
+| 3 | PESSIMISTIC | mono | 1604,6 | 25/475 | mono-a 150, mono-b 132, mono-db 194 |
+| 4 | PESSIMISTIC | mono | 1854,2 | 52/384 | mono-a 148, mono-b 139, mono-db 200 |
+| 5 | PESSIMISTIC | mono | 1811,1 | 47/395 | mono-a 142, mono-b 142, mono-db 200 |
+
+PESSIMISTIC: 1604,6 (595,2–1854,2, rộng 78% trung vị). ATOMIC đo cùng quy trình: 1582,5 (555,2–1760,4, rộng 76% trung vị). Cùng vị trí lượt, PESSIMISTIC cao hơn ATOMIC 1–9% ở lượt 3–5 (1.604,6/1.854,2/1.811,1 so với 1.582,5/1.697,5/1.760,4), nằm trong độ dao động giữa các lượt. Cả hai đều bị giới hạn bởi mono-db (185–200%). Lượt dài không cho thấy khoảng cách rõ như 807 so với 666 ở lượt 10 giây.
 
 ## Tệp
 

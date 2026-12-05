@@ -19,7 +19,11 @@ from verify_databases import verify
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output", type=Path)
-parser.add_argument("--seconds", type=int, default=10)
+parser.add_argument("--seconds", type=int, default=10, help="thời lượng mỗi lượt đo")
+parser.add_argument("--warmup-seconds", type=int, default=15, help="thời lượng lượt làm nóng (lượt 0)")
+parser.add_argument("--warmup-vus", type=int, default=100)
+parser.add_argument("--vus", default="20,100,200", help="các mức VU, cách nhau bằng dấu phẩy")
+parser.add_argument("--reps", type=int, default=3, help="số lượt đo mỗi tổ hợp")
 parser.add_argument("--modes", default="ATOMIC,PESSIMISTIC,OPTIMISTIC,REDIS")
 parser.add_argument("--archs", default="mono,rest")
 args = parser.parse_args()
@@ -29,6 +33,9 @@ if not modes or set(modes) - {"ATOMIC", "PESSIMISTIC", "OPTIMISTIC", "REDIS"}:
     parser.error("--modes")
 if not archs or set(archs) - {"mono", "rest"}:
     parser.error("--archs")
+vus_levels = [int(v) for v in args.vus.split(",") if v.strip()]
+if not vus_levels or min(vus_levels) < 1 or args.reps < 1 or args.seconds < 1 or args.warmup_seconds < 1:
+    parser.error("--vus/--reps/--seconds/--warmup-seconds")
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=False)
 project = "k6-" + uuid.uuid4().hex[:10]
@@ -327,7 +334,8 @@ try:
     )
     env["k6"] = run(["docker", "run", "--rm", "grafana/k6:1.0.0", "version"])
     env["compose"] = run(["docker", "compose", "version"])
-    env["warmup"] = {"vus": 100, "seconds": 15}
+    env["warmup"] = {"vus": args.warmup_vus, "seconds": args.warmup_seconds}
+    env["measure"] = {"vus": vus_levels, "reps": args.reps, "seconds": args.seconds}
     env["modes"] = modes
     env["archs"] = archs
     (out / "environment.json").write_text(json.dumps(env, indent=2))
@@ -336,9 +344,9 @@ try:
         # Recreate every JVM and both data topologies for symmetric JIT/cache warm-up.
         run([*compose, "up", "-d", "--wait", "--force-recreate"])
         for arch in archs:
-            trial(arch, mode, 100, 0, 15)
-        for vus in (20, 100, 200):
-            for rep in (1, 2, 3):
+            trial(arch, mode, args.warmup_vus, 0, args.warmup_seconds)
+        for vus in vus_levels:
+            for rep in range(1, args.reps + 1):
                 for arch in archs if rep % 2 else archs[::-1]:
                     trial(arch, mode, vus, rep, args.seconds)
 finally:
