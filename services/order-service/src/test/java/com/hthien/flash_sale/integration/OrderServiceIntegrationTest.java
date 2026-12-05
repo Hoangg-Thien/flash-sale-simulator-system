@@ -92,6 +92,25 @@ class OrderServiceIntegrationTest {
         assertThat(query("SELECT count(*) FROM orders")).isEqualTo("2");
     }
 
+    /** The purchase reply is assembled without re-reading the order; it must stay byte-identical to GET. */
+    @Test
+    void purchaseRepliesAreByteIdenticalToThePersistedOrderView() throws Exception {
+        var created = purchase("view", 2);
+        var replayed = purchase("view", 2);
+        var rejected = purchase("view-sold-out", 3);
+        assertThat(java.util.List.of(created.statusCode(), replayed.statusCode(), rejected.statusCode()))
+            .containsExactly(201, 200, 409);
+        for (var reply : java.util.List.of(created, replayed, rejected)) {
+            JsonNode body = json.readTree(reply.body());
+            assertThat(body.path("items")).hasSize(1);
+            assertThat(reply.body()).isEqualTo(get(body.get("id").asLong()).body());
+        }
+        JsonNode confirmed = json.readTree(created.body());
+        assertThat(confirmed.path("completedAt").isTextual()).isTrue();
+        assertThat(confirmed.path("items").get(0).path("unitPrice").decimalValue()).isEqualByComparingTo("12.34");
+        assertThat(json.readTree(rejected.body()).path("errorMessage").asText()).isEqualTo("RESERVATION_REJECTED");
+    }
+
     @Test
     void fractionalIdentifiersAndQuantitiesCannotCreateAnOrder() throws Exception {
         assertThat(post("fraction-qty", "{\"productId\":1,\"quantity\":1.9}").statusCode()).isEqualTo(400);
@@ -301,6 +320,11 @@ class OrderServiceIntegrationTest {
         return post(key, """
             {"productId":1,"quantity":%d,"lockMode":"ATOMIC"}
             """.formatted(quantity));
+    }
+
+    private static HttpResponse<String> get(long id) throws Exception {
+        var req = HttpRequest.newBuilder(URI.create(base + "/" + id)).timeout(Duration.ofSeconds(15)).GET().build();
+        return client.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
     private static HttpResponse<String> post(String key, String body) throws Exception {
