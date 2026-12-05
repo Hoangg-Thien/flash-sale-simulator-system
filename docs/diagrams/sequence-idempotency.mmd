@@ -1,0 +1,43 @@
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant O as Order Service
+    participant OD as order_db
+    participant I as Inventory Service
+    participant ID as inventory_db
+    C->>O: POST /api/v1/orders (Idempotency-Key K, productId, quantity)
+    rect rgb(235, 242, 255)
+        Note over O,OD: TX cục bộ OrderService.claim()
+        O->>OD: findByIdempotencyKey(K)
+        OD-->>O: chưa có
+        O->>OD: INSERT orders PENDING ... ON CONFLICT (idempotency_key) DO NOTHING RETURNING id
+        OD-->>O: orderId
+        O->>OD: INSERT order_items (quantity, unit_price = products.price)
+        OD-->>O: COMMIT
+    end
+    O->>I: POST /internal/v1/reservations {orderId, productId, quantity}
+    rect rgb(235, 255, 238)
+        Note over I,ID: TX READ COMMITTED ReservationService.reserve()
+        I->>ID: INSERT stock_reservations ON CONFLICT (order_id) DO NOTHING
+        I->>ID: trừ kho theo inventory.lock-mode
+        ID-->>I: COMMIT
+    end
+    I-->>O: 200 {orderId, productId, quantity, status RESERVED}
+    O->>OD: UPDATE orders SET CONFIRMED WHERE order_status='PENDING' AND cancel_requested=false
+    O->>OD: get(id)
+    O-->>C: 201 CONFIRMED
+    alt Gửi lại K cùng productId và quantity
+        C->>O: POST /api/v1/orders (K, payload cũ)
+        O->>OD: findByIdempotencyKey(K) rồi replay()
+        Note over O: Không gọi Inventory
+        O-->>C: 200 CONFIRMED (cùng orderId)
+    else Gửi lại K với payload khác
+        C->>O: POST /api/v1/orders (K, quantity khác)
+        O->>OD: findByIdempotencyKey(K) rồi replay()
+        O-->>C: 409 Idempotency-Key already used with another payload
+    else Hai request cùng K đến đồng thời
+        C->>O: POST /api/v1/orders (K) x2
+        O->>OD: INSERT ... ON CONFLICT DO NOTHING (bên thua nhận RETURNING rỗng)
+        O->>OD: bên thua đọc lại đơn của bên thắng rồi replay()
+        O-->>C: bên thua nhận 200/202/409 theo trạng thái đã lưu, hoặc 409 nếu payload khác
+    end

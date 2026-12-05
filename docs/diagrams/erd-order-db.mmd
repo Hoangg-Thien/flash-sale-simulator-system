@@ -1,0 +1,61 @@
+erDiagram
+    products ||--o{ orders : "product_id"
+    products ||--o{ order_items : "product_id"
+    orders ||--|{ order_items : "order_id (ON DELETE CASCADE)"
+    products ||--o{ simulation_runs : "product_id"
+    simulation_runs ||--o{ simulation_requests : "simulation_run_id (ON DELETE CASCADE)"
+    orders |o--o{ simulation_requests : "order_id (ON DELETE SET NULL)"
+    products {
+        bigint id PK "GENERATED ALWAYS AS IDENTITY"
+        varchar name "NOT NULL, 255"
+        numeric price "12,2 CHECK >= 0"
+        integer pending_initial_stock "NULL, CHECK >= 0, lệnh khởi tạo kho dùng một lần (V9)"
+        timestamptz created_at
+        timestamptz update_at
+    }
+    orders {
+        bigint id PK "= stock_reservations.order_id ở inventory_db, không FK"
+        bigint product_id FK
+        varchar order_status "CHECK PENDING, CONFIRMED, REJECTED (V8)"
+        varchar idempotency_key UK "64, unique index một phần WHERE NOT NULL"
+        varchar lock_mode "CHECK NONE, OPTIMISTIC, PESSIMISTIC, REDIS, ATOMIC (V7)"
+        timestamptz requested_at
+        timestamptz completed_at
+        bigint latency_ms
+        varchar error_message "RESERVATION_REJECTED hoặc CANCELLED"
+        boolean cancel_requested "NOT NULL DEFAULT false (V8)"
+        timestamptz next_attempt_at "index orders_reconcile_idx WHERE PENDING (V8)"
+    }
+    order_items {
+        bigint id PK
+        bigint order_id FK
+        bigint product_id FK
+        integer quantity "CHECK > 0"
+        numeric unit_price "12,2 CHECK >= 0, giá chụp lúc mua"
+    }
+    simulation_runs {
+        bigint id PK
+        bigint product_id FK
+        integer initial_stock
+        integer concurrent_users
+        varchar lock_mode "CHECK 5 giá trị (V7)"
+        timestamptz started_at
+        timestamptz finished_at
+        integer final_stock
+        integer success_count
+        integer failed_count
+        boolean overselling_detected
+        numeric throughput_rps
+        numeric avg_latency_ms
+        numeric p95_latency_ms
+    }
+    simulation_requests {
+        bigint id PK
+        bigint simulation_run_id FK
+        integer thread_index
+        varchar status "CHECK CONFIRMED, REJECTED, PENDING, ERROR (V9)"
+        bigint latency_ms
+        integer http_status
+        varchar error_message
+        bigint order_id FK "NULL"
+    }

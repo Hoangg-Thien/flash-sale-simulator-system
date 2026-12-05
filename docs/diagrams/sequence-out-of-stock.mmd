@@ -1,0 +1,30 @@
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant O as Order Service
+    participant OD as order_db
+    participant I as Inventory Service
+    participant ID as inventory_db
+    C->>O: POST /api/v1/orders (Idempotency-Key, quantity q)
+    rect rgb(235, 242, 255)
+        Note over O,OD: TX cục bộ claim()
+        O->>OD: INSERT orders PENDING + order_items
+        OD-->>O: COMMIT, orderId
+    end
+    O->>I: POST /internal/v1/reservations
+    rect rgb(235, 255, 238)
+        Note over I,ID: TX READ COMMITTED
+        I->>ID: INSERT stock_reservations (RESERVED) ON CONFLICT (order_id)
+        I->>ID: ATOMIC: UPDATE inventory ... WHERE product_id=? AND stock >= q
+        ID-->>I: 0 dòng (thiếu hàng hoặc chưa có dòng inventory)
+        I->>ID: UPDATE stock_reservations SET status = REJECTED
+        ID-->>I: COMMIT
+    end
+    I-->>O: 200 {status REJECTED}
+    O->>OD: UPDATE orders SET REJECTED, error_message = RESERVATION_REJECTED WHERE order_status='PENDING' AND cancel_requested=false
+    O-->>C: 409 REJECTED
+    opt Gửi lại cùng orderId sau khi kho được đặt lại
+        O->>I: POST /internal/v1/reservations (cùng orderId)
+        I->>ID: INSERT ... ON CONFLICT: đã có bản ghi
+        I-->>O: 200 {status REJECTED} (không trừ kho)
+    end

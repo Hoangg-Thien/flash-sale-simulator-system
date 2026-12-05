@@ -1,0 +1,15 @@
+stateDiagram-v2
+    [*] --> PENDING : claim() INSERT ... ON CONFLICT (idempotency_key) DO NOTHING
+    state PENDING {
+        [*] --> chuaYeuCauHuy
+        chuaYeuCauHuy : cancel_requested = false
+        daYeuCauHuy : cancel_requested = true
+        chuaYeuCauHuy --> chuaYeuCauHuy : UNKNOWN hoặc MISSING (giữ nguyên, thử lại ở lượt đối soát sau)
+        chuaYeuCauHuy --> daYeuCauHuy : reconcile(id) khi requested_at <= now() - cancel-age-ms
+        daYeuCauHuy --> daYeuCauHuy : release trả UNKNOWN
+    }
+    chuaYeuCauHuy --> CONFIRMED : RESERVED, WHERE order_status='PENDING' AND cancel_requested=false
+    chuaYeuCauHuy --> REJECTED : REJECTED hoặc RELEASED, WHERE cancel_requested=false
+    daYeuCauHuy --> REJECTED : release trả RELEASED hoặc REJECTED, WHERE cancel_requested=true
+    CONFIRMED --> [*]
+    REJECTED --> [*]

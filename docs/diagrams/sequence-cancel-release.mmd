@@ -1,0 +1,43 @@
+sequenceDiagram
+    autonumber
+    participant P as Luồng mua (purchase)
+    participant R as Bộ đối soát (reconcile)
+    participant OD as order_db
+    participant I as Inventory Service
+    participant ID as inventory_db
+    Note over R,OD: Đơn PENDING có requested_at <= now() - cancel-age-ms (mặc định 60000)
+    R->>OD: UPDATE orders SET cancel_requested = true ... WHERE id=? AND order_status='PENDING' AND next_attempt_at <= now() RETURNING cancel_requested
+    alt Luồng mua đã xác nhận trước
+        OD-->>R: không có dòng, dừng
+    else Ghi ý định hủy thành công (autocommit)
+        OD-->>R: true
+        R->>I: POST /internal/v1/reservations/{orderId}/release {productId, quantity}
+        rect rgb(235, 255, 238)
+            Note over I,ID: TX READ COMMITTED ReservationService.release()
+            I->>ID: INSERT stock_reservations (RELEASED) ON CONFLICT (order_id) DO NOTHING
+            alt Chưa có bản ghi (release đến trước reserve)
+                Note over I,ID: Tombstone RELEASED, không đụng tới inventory
+            else Đã có bản ghi
+                I->>ID: SELECT ... FOR UPDATE và kiểm payload (khác thì 409)
+                alt status = RESERVED
+                    I->>ID: UPDATE inventory SET stock = stock + quantity, version = version + 1
+                    I->>ID: UPDATE stock_reservations SET status = RELEASED
+                else status = RELEASED hoặc REJECTED
+                    Note over I,ID: Trả trạng thái đã lưu, không hoàn kho lần nữa
+                end
+            end
+            ID-->>I: COMMIT
+        end
+        alt Nhận 200 RELEASED hoặc REJECTED hợp lệ
+            I-->>R: 200 {status}
+            R->>OD: UPDATE orders SET REJECTED WHERE order_status='PENDING' AND cancel_requested=true
+        else Timeout hoặc phản hồi không hợp lệ
+            Note over R,OD: Giữ PENDING và cờ hủy, gửi lại release ở lượt sau
+        end
+    end
+    opt Reserve đến muộn sau tombstone hoặc sau khi hoàn kho
+        P->>I: POST /internal/v1/reservations (cùng orderId)
+        I->>ID: INSERT ON CONFLICT: đã có bản ghi RELEASED
+        I-->>P: 200 RELEASED (không trừ kho)
+        P->>OD: UPDATE ... WHERE cancel_requested=false (không khớp vì cờ hủy đã bật)
+    end

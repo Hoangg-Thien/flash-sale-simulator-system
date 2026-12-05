@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    participant O as Order Service
+    participant I as Inventory Service (REDIS)
+    participant RD as Redis
+    participant ID as inventory_db
+    O->>I: POST /internal/v1/reservations
+    I->>RD: getLock("lock:inventory-service:" + productId).tryLock(2 s)
+    alt Không lấy được khóa hoặc RedisException
+        RD-->>I: hết thời gian chờ hoặc lỗi
+        I-->>O: 503 Inventory lock unavailable
+        Note over O: Retry hữu hạn, sau đó đơn giữ PENDING cho bộ đối soát
+    else Lấy được khóa
+        RD-->>I: OK
+        rect rgb(235, 255, 238)
+            Note over I,ID: TX READ COMMITTED mở bên trong vùng khóa
+            I->>ID: INSERT stock_reservations ON CONFLICT (order_id)
+            I->>ID: SELECT inventory (không FOR UPDATE)
+            I->>ID: UPDATE inventory ... WHERE product_id=? AND version=?
+            ID-->>I: COMMIT hoặc rollback
+        end
+        I->>RD: unlock() sau khi TX kết thúc
+        I-->>O: 200 RESERVED / REJECTED (hoặc 500 khi commit lỗi)
+    end

@@ -1,0 +1,18 @@
+erDiagram
+    inventory {
+        bigint id PK "GENERATED ALWAYS AS IDENTITY"
+        bigint product_id UK "CHECK > 0, = products.id ở order_db, không FK"
+        integer stock "NOT NULL CHECK >= 0"
+        bigint version "DEFAULT 0, tăng 1 mỗi lần ghi kho"
+        timestamptz update_at
+        integer initial_stock "NULL, CHECK >= 0, ghi bởi initialize (V3)"
+    }
+    stock_reservations {
+        bigint id PK
+        bigint order_id UK "CHECK > 0, = orders.id ở order_db, không FK"
+        bigint product_id "CHECK > 0, không FK tới inventory"
+        integer quantity "CHECK > 0"
+        varchar status "CHECK RESERVED, REJECTED, RELEASED"
+        timestamptz created_at
+        timestamptz updated_at
+    }

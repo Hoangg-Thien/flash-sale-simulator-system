@@ -1,0 +1,68 @@
+@startuml activity-reconcile
+skinparam shadowing false
+|Order Service|
+|Inventory Service|
+|DB|
+|Order Service|
+start
+:@Scheduled reconcile()
+mỗi orders.reconcile-delay-ms = 1000 sau lượt trước;
+|DB|
+:SELECT id FROM orders WHERE order_status='PENDING'
+AND next_attempt_at <= now()
+AND requested_at <= now() - orders.reconcile-age-ms
+ORDER BY next_attempt_at, id LIMIT 32;
+|Order Service|
+while (Còn đơn trong lô? (xử lý tuần tự)) is (có)
+  |DB|
+  :UPDATE orders SET cancel_requested = cancel_requested
+  OR requested_at <= now() - orders.cancel-age-ms,
+  next_attempt_at = now() + reconcile-age-ms
+  WHERE id=? AND order_status='PENDING' AND next_attempt_at <= now()
+  RETURNING cancel_requested (autocommit);
+  |Order Service|
+  if (Có dòng trả về?) then (không)
+    :Bỏ qua (đơn đã kết thúc hoặc chưa đến lượt);
+  else (có)
+    if (cancel_requested?) then (true)
+      :ReservationClient.release();
+      |Inventory Service|
+      :POST /internal/v1/reservations/{orderId}/release;
+      |Order Service|
+      if (State?) then (RELEASED / REJECTED)
+        |DB|
+        :UPDATE orders SET REJECTED
+        WHERE order_status='PENDING' AND cancel_requested=true;
+        |Order Service|
+      else (UNKNOWN)
+        :Giữ PENDING, cờ hủy vẫn bật;
+      endif
+    else (false)
+      :ReservationClient.query();
+      |Inventory Service|
+      :GET /internal/v1/reservations/{orderId};
+      |Order Service|
+      if (State == MISSING (404)?) then (có)
+        :ReservationClient.reserve() với cùng orderId;
+        |Inventory Service|
+        :POST /internal/v1/reservations;
+        |Order Service|
+      endif
+      if (State?) then (RESERVED)
+        |DB|
+        :UPDATE orders SET CONFIRMED
+        WHERE order_status='PENDING' AND cancel_requested=false;
+        |Order Service|
+      elseif () then (REJECTED / RELEASED)
+        |DB|
+        :UPDATE orders SET REJECTED
+        WHERE order_status='PENDING' AND cancel_requested=false;
+        |Order Service|
+      else (UNKNOWN)
+        :Giữ PENDING đến lượt sau;
+      endif
+    endif
+  endif
+endwhile (hết)
+stop
+@enduml

@@ -1,0 +1,93 @@
+@startuml activity-purchase
+skinparam shadowing false
+|Client|
+|Order Service|
+|Inventory Service|
+|DB|
+|Client|
+start
+:POST /api/v1/orders
+header Idempotency-Key
+body {productId, quantity, lockMode?};
+|Order Service|
+if (Bean Validation: productId != null,\nquantity 1..100, body đọc được?) then (không)
+  :400 VALIDATION_FAILED / INVALID_BODY;
+  stop
+endif
+if (Idempotency-Key null, rỗng\nhoặc dài hơn 64 ký tự?) then (có)
+  :400 INVALID_ARGUMENT;
+  stop
+endif
+:Mở TX cục bộ: OrderService.claim();
+|DB|
+:order_db: findByIdempotencyKey(key);
+|Order Service|
+if (Đã có đơn với key?) then (có)
+  if (replay(): lockMode, productId,\nquantity khớp đơn đã lưu?) then (không)
+    :409 "Idempotency-Key already used\nwith another payload";
+    stop
+  else (có)
+    :Không gọi Inventory;
+  endif
+else (chưa)
+  if (lockMode được gửi và khác\ninventory.lock-mode?) then (có)
+    :400 INVALID_ARGUMENT;
+    stop
+  endif
+  |DB|
+  :order_db: INSERT orders PENDING
+  FROM products WHERE id=? AND pending_initial_stock IS NULL
+  ON CONFLICT (idempotency_key) DO NOTHING RETURNING id;
+  |Order Service|
+  if (RETURNING rỗng?) then (có)
+    if (Đơn của key đã được request khác chèn?) then (có)
+      :replay() như nhánh gửi lại;
+    elseif (Sản phẩm không tồn tại?) then (có)
+      :404 PRODUCT_NOT_FOUND;
+      stop
+    else (pending_initial_stock != NULL)
+      :503 "Stock initialization pending";
+      stop
+    endif
+  else (có orderId)
+    |DB|
+    :order_db: INSERT order_items
+    (quantity, unit_price = products.price);
+    :COMMIT TX Order;
+    |Order Service|
+    :ReservationClient.reserve(orderId, productId, quantity)
+    (tối đa 1 + inventory.retries lần, đổi địa chỉ luân phiên);
+    |Inventory Service|
+    :POST /internal/v1/reservations
+    ReservationService.reserve();
+    |DB|
+    :inventory_db: TX READ COMMITTED
+    INSERT stock_reservations ON CONFLICT (order_id)
+    + trừ kho theo chế độ khóa (mục 6.3);
+    |Order Service|
+    if (State trả về?) then (RESERVED)
+      |DB|
+      :UPDATE orders SET CONFIRMED
+      WHERE order_status='PENDING' AND cancel_requested=false;
+    elseif () then (REJECTED / RELEASED)
+      |DB|
+      :UPDATE orders SET REJECTED
+      WHERE order_status='PENDING' AND cancel_requested=false;
+    else (UNKNOWN)
+      |Order Service|
+      :Giữ PENDING cho bộ đối soát;
+    endif
+  endif
+endif
+|Order Service|
+:get(id): đọc trạng thái đã lưu;
+if (orderStatus?) then (CONFIRMED)
+  :201 nếu đơn mới, 200 nếu gửi lại;
+elseif () then (PENDING)
+  :202;
+else (REJECTED)
+  :409;
+endif
+|Client|
+stop
+@enduml

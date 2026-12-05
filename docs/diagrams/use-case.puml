@@ -1,0 +1,59 @@
+@startuml use-case
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Người mua\n(client HTTP)" as Buyer
+actor "Người vận hành" as Operator
+actor "Kỹ sư kiểm chứng\n(k6, scripts)" as Engineer
+actor "Tác vụ định kỳ\n(@Scheduled)" as Scheduler
+actor "Order Service\n(ReservationClient, StockClient)" as OrderSys
+
+rectangle "Order Service (cổng 8080)" {
+  package "API mặc định" {
+    usecase "Đặt hàng\nPOST /api/v1/orders" as UC_Buy
+    usecase "Xem đơn\nGET /api/v1/orders/{id}" as UC_GetOrder
+    usecase "Tạo sản phẩm\nPOST /api/v1/products" as UC_CreateProduct
+    usecase "Xem sản phẩm\nGET /api/v1/products/{id}" as UC_GetProduct
+    usecase "Đối soát đơn PENDING\nOrderService.reconcile()" as UC_Reconcile
+    usecase "Gửi lại lệnh khởi tạo kho\nProductService.resumeInitialization()" as UC_Resume
+  }
+  package "Tính năng phòng thí nghiệm (profile lab)" {
+    usecase "Reset kho\nPOST /api/v1/products/{id}/inventory/reset" as UC_Reset
+    usecase "Chạy simulation\nPOST /api/v1/simulations" as UC_Sim
+    usecase "Xem simulation\nGET /api/v1/simulations/{id}\nGET /api/v1/simulations/{id}/requests" as UC_GetSim
+  }
+}
+
+rectangle "Inventory Service (inventory-a, inventory-b, cổng 8081 nội bộ)" {
+  usecase "Giữ hàng\nPOST /internal/v1/reservations" as UC_Reserve
+  usecase "Tra cứu giữ hàng\nGET /internal/v1/reservations/{orderId}" as UC_Query
+  usecase "Hoàn kho\nPOST /internal/v1/reservations/{orderId}/release" as UC_Release
+  usecase "Khởi tạo kho\nPOST /internal/v1/inventory/{productId}/initialize" as UC_Init
+  usecase "Đọc tồn\nGET /internal/v1/inventory/{productId}" as UC_GetStock
+  usecase "Đặt tồn\nPUT /internal/v1/inventory/{productId}" as UC_SetStock
+}
+
+Buyer --> UC_Buy
+Buyer --> UC_GetOrder
+Operator --> UC_CreateProduct
+Operator --> UC_GetProduct
+Operator --> UC_Reset
+Operator --> UC_Sim
+Operator --> UC_GetSim
+Engineer --> UC_CreateProduct
+Engineer --> UC_Buy
+Engineer --> UC_GetOrder
+Scheduler --> UC_Reconcile
+Scheduler --> UC_Resume
+
+UC_Sim ..> UC_Reset : <<include>>
+UC_Sim ..> UC_Buy : <<include>>
+
+OrderSys --> UC_Reserve
+OrderSys --> UC_Query
+OrderSys --> UC_Release
+OrderSys --> UC_Init
+OrderSys --> UC_GetStock
+OrderSys --> UC_SetStock
+@enduml
