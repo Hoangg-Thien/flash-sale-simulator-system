@@ -10,17 +10,20 @@ from statistics import median
 root = Path(sys.argv[1])
 records = json.loads((root / "results.json").read_text())
 trials = [r for r in records if r["rep"]]
-modes = ("ATOMIC", "PESSIMISTIC", "OPTIMISTIC", "REDIS")
-expected = set(itertools.product(modes, (20, 100, 200), (1, 2, 3), ("mono", "rest")))
+# Chỉ lập bảng cho các chế độ/kiến trúc có trong results.json (ablation có thể chỉ đo ATOMIC),
+# nhưng mỗi tổ hợp có mặt phải đủ 3 VU × 3 lượt.
+modes = tuple(m for m in ("ATOMIC", "PESSIMISTIC", "OPTIMISTIC", "REDIS") if any(r["mode"] == m for r in trials))
+archs = tuple(a for a in ("mono", "rest") if any(r["arch"] == a for r in trials))
+expected = set(itertools.product(modes, (20, 100, 200), (1, 2, 3), archs))
 keys = [(r["mode"], r["vus"], r["rep"], r["arch"]) for r in trials]
 if set(keys) != expected or len(keys) != len(expected):
-    raise SystemExit(f"Chưa đủ 72 lượt độc lập: {len(keys)}")
+    raise SystemExit(f"Chưa đủ {len(expected)} lượt độc lập: {len(keys)}")
 if any(r["verification"]["issues"] or r["verification"]["pending_ids"] or r["unmatched_202"] for r in trials):
     raise SystemExit("Có lượt chưa đối soát xong. Xem result.json trước khi lập bảng.")
 
 print("""| Chế độ | VU | Kiến trúc | HTTP/s | Chấp nhận/s | Xác nhận/s (min–max) | HTTP p50/p95/p99 (ms) | HTTP ngoài 2xx | Tổng xác nhận / yêu cầu |
 |---|---:|---|---:|---:|---:|---:|---:|---:|""")
-for mode, vus, arch in itertools.product(modes, (20, 100, 200), ("mono", "rest")):
+for mode, vus, arch in itertools.product(modes, (20, 100, 200), archs):
     group = [r for r in trials if (r["mode"], r["vus"], r["arch"]) == (mode, vus, arch)]
     rates = [r["confirmed_rps"] for r in group]
     latency = "/".join(f"{median(r['latency_ms'][q] for r in group):.0f}" for q in ("med", "p(95)", "p(99)"))
@@ -32,10 +35,10 @@ for mode, vus, arch in itertools.product(modes, (20, 100, 200), ("mono", "rest")
         f"{latency} | {(total - good) / total:.2%} | {sum(r['confirmed'] for r in group)} / {total} |"
     )
 print(
-    "\n| Kiến trúc | Mã HTTP, tổng 36 lượt | Trạng thái đã lưu | Số HTTP 202 | Từ 202 tới kết thúc p50/p95/max (ms) |"
+    "\n| Kiến trúc | Mã HTTP, tổng các lượt | Trạng thái đã lưu | Số HTTP 202 | Từ 202 tới kết thúc p50/p95/max (ms) |"
 )
 print("|---|---|---|---:|---|")
-for arch in ("mono", "rest"):
+for arch in archs:
     group = [r for r in trials if r["arch"] == arch]
     codes = collections.Counter()
     states = collections.Counter()
@@ -54,3 +57,12 @@ for arch in ("mono", "rest"):
     )
     counts = lambda counter: ", ".join(f"{k}={v}" for k, v in sorted(counter.items()))
     print(f"| {arch} | {counts(codes)} | {counts(states)} | {codes['202']} | {lag} |")
+
+if all("cpu_median_1s_pct" in r for r in trials):
+    print("\n| Chế độ | VU | Kiến trúc | CPU % của 1 lõi, trung vị theo giây (trung vị 3 lượt) |")
+    print("|---|---:|---|---|")
+    for mode, vus, arch in itertools.product(modes, (20, 100, 200), archs):
+        group = [r for r in trials if (r["mode"], r["vus"], r["arch"]) == (mode, vus, arch)]
+        names = list(group[0]["cpu_median_1s_pct"])
+        cells = ", ".join(f"{n} {median(r['cpu_median_1s_pct'][n] for r in group):.0f}" for n in names)
+        print(f"| {mode} | {vus} | {arch} | {cells} |")
