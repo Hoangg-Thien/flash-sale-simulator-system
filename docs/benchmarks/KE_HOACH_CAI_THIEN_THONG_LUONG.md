@@ -87,7 +87,22 @@ Chạy benchmark trên Linux hoặc WSL2 có Docker (`prepare.sh` và `run.py` d
 
 CPU: % của một CPU, trung vị theo giây của từng lượt rồi trung vị của 3 lượt, theo thứ tự 20 · 100 · 200 VU. Mỗi ô ghi order / inventory-a+inventory-b / order_db. Ở B3, order ghi theo order-a+order-b. Mỗi đợt ablation có mốc monolith đo cùng đợt: B0 365,7 / 495,5 / 634,7; B1 388,8 / 464,4 / 601,6; B1b 428,6 / 536,5 / 739,3; B2 438,9 / 514,2 / 635,5; B3 438,8 / 516,2 / 626,0. Số liệu: `load-test/results/purchase-matrix-v2/`.
 
-Dòng CV sau khi có số (chỉ điền số đo thật):
+Các số trên đo bằng lượt 10 giây, khi JVM còn lạnh. Đo lại B0, B2 và B3 khi đã nóng (làm nóng 300 giây ở 200 VU, 5 lượt × 60 giây, ATOMIC 200 VU, monolith cùng phiên, [long-ablation](../../load-test/results/purchase-matrix-v2/long-ablation/README.md)):
+
+| Bước | Xác nhận/s (min–max) | CPU order / inventory a+b / order_db | Monolith cùng phiên |
+|---|---:|---|---:|
+| B0 | 586,6 (578,3–613,7) | 100 / 22+22 / 72 | 1.908,3 |
+| B2 | 1.047,1 (1.006,7–1.080,9) | 100 / 32+32 / 84 | 1.887,1 |
+| B3 | 1.108,3 (999,3–1.141,0) | 64+63 / 37+36 / 99 | 1.852,5 |
+
+Khi đã nóng, B0 → B3 gấp 1,89 lần, nhỏ hơn nhiều so với 3,08 lần ở lượt 10 giây. Khoảng 88% mức tăng đến từ B2. Order thứ hai chỉ thêm 61,2, nằm trong độ dao động, vì order_db chạm 99% của 1 CPU. Ở lượt 10 giây, Order thứ hai chiếm 45% mức tăng.
+
+Dòng CV, dùng số khi đã nóng:
+> …built a reproducible k6 benchmark with per-trial stock reconciliation and raised split-service throughput at 200 VUs from 587 to **1,108** orders/s (median of five 60 s runs after a 5-minute warm-up) by removing redundant Hibernate reads from the purchase path; the Order database is now the bottleneck.
+
+Số trong dòng CV: 586,6 (B0) và 1.108,3 (B3), cùng giao thức và cùng ngân sách 3 CPU / 1.536 MiB cho JVM. Dòng CV không ghi số monolith và không ghi việc chạy hai Order, vì phần đóng góp của Order thứ hai nằm trong độ dao động.
+
+Dòng CV cũ, dùng lượt 10 giây (không dùng nữa):
 > …benchmarked against the monolith baseline and raised split-service throughput from 217 to **560** orders/s at 200 VUs (monolith on the same CPU budget: 666) by removing redundant Hibernate reads from the purchase path and scaling Order to two nodes.
 
-Số trong dòng CV: 216,6 là B0 ATOMIC 200 VU đo lại trên cùng máy. 560,1 và 666,0 lấy từ chiến dịch đầy đủ ở cấu hình B3. Đã bỏ "HTTP connection pooling" vì đo cho thấy pool kết nối không cải thiện (B1, B1b). Nguyên nhân được ghi là các lệnh đọc dư qua Hibernate, không phải "fewer DB round-trips", vì phần tốn là CPU của lớp ORM. Dòng CV không ghi tỷ số với monolith, vì [điều tra monolith](../../load-test/results/purchase-matrix-v2/mono-investigation/README.md) cho thấy hai hệ chưa cùng bão hòa CPU: một JVM monolith kẹt ở pool kết nối, còn phía hai dịch vụ Inventory chạm trần trong khi Order dư CPU. Số đo cũng dao động giữa các đợt: B3 ablation 667,7 so với 560,1 ở chiến dịch đầy đủ. Chiến dịch đầu, trên kernel cũ, đo được 212,2.
+Số trong dòng CV cũ: 216,6 là B0 ATOMIC 200 VU đo lại trên cùng máy. 560,1 và 666,0 lấy từ chiến dịch đầy đủ ở cấu hình B3. Đã bỏ "HTTP connection pooling" vì đo cho thấy pool kết nối không cải thiện (B1, B1b). Nguyên nhân được ghi là các lệnh đọc dư qua Hibernate, không phải "fewer DB round-trips", vì phần tốn là CPU của lớp ORM. Dòng CV không ghi tỷ số với monolith, vì [điều tra monolith](../../load-test/results/purchase-matrix-v2/mono-investigation/README.md) cho thấy hai hệ chưa cùng bão hòa CPU: một JVM monolith kẹt ở pool kết nối, còn phía hai dịch vụ Inventory chạm trần trong khi Order dư CPU. Số đo cũng dao động giữa các đợt: B3 ablation 667,7 so với 560,1 ở chiến dịch đầy đủ. Chiến dịch đầu, trên kernel cũ, đo được 212,2.

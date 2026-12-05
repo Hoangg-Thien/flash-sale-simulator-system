@@ -23,13 +23,29 @@ python3 load-test/benchmark/report.py /tmp/ket-qua-mua-hang
 python3 load-test/benchmark/archive.py /tmp/ket-qua-mua-hang
 ```
 
-Chạy từ gốc repo, dùng thư mục kết quả mới cho mỗi chiến dịch. Có thể tăng `--seconds` để đo dài hơn. `--modes ATOMIC` và `--archs rest` giới hạn chế độ và kiến trúc, ví dụ khi chạy ablation. `--vus`, `--reps`, `--warmup-seconds` và `--warmup-vus` đổi mức tải, số lượt và lượt làm nóng. Mặc định giữ quy trình cũ: 20/100/200 VU, 3 lượt, làm nóng 15 giây ở 100 VU. `report.py` lập bảng cho các tổ hợp có trong thư mục kết quả. Bản monolith được build từ `git archive` của tag. Hai dịch vụ được build từ mã nguồn đang làm việc. Lệnh chuẩn bị cần Maven, Java 21 và Docker BuildKit. Không chạy Maven, các diễn tập sự cố, hoặc tải khác đồng thời với benchmark. Sau khi đo, `archive.py` dùng Python 3.11 trở lên để tạo bản XZ cho từng lượt đo. Script giữ tệp gzip do k6 và công cụ đo tạo, rồi kiểm tra SHA-256 trên dữ liệu giải nén trước khi lưu bản XZ.
+Chạy từ gốc repo, dùng thư mục kết quả mới cho mỗi chiến dịch. Có thể tăng `--seconds` để đo dài hơn. `--modes ATOMIC` và `--archs rest` giới hạn chế độ và kiến trúc, ví dụ khi chạy ablation. `--vus`, `--reps`, `--warmup-seconds` và `--warmup-vus` đổi mức tải, số lượt và lượt làm nóng. `--compose` chọn tệp Compose khác, ví dụ `compose-1order.yml` cho topology 1 Order của B0/B2, với biến `ORDER_TAG` chọn image Order. Mặc định giữ quy trình cũ: 20/100/200 VU, 3 lượt, làm nóng 15 giây ở 100 VU. `report.py` lập bảng cho các tổ hợp có trong thư mục kết quả. Bản monolith được build từ `git archive` của tag. Hai dịch vụ được build từ mã nguồn đang làm việc. Lệnh chuẩn bị cần Maven, Java 21 và Docker BuildKit. Không chạy Maven, các diễn tập sự cố, hoặc tải khác đồng thời với benchmark. Sau khi đo, `archive.py` dùng Python 3.11 trở lên để tạo bản XZ cho từng lượt đo. Script giữ tệp gzip do k6 và công cụ đo tạo, rồi kiểm tra SHA-256 trên dữ liệu giải nén trước khi lưu bản XZ.
 
 Lượt thăm dò ban đầu được giữ riêng vì JVM monolith đã được làm nóng lâu hơn sau khi đổi chế độ. [Ghi chú và số liệu tổng hợp của lượt thăm dò](../../load-test/results/purchase-pilot/README.md)
 
 ## Kết quả
 
-Chiến dịch `purchase-matrix-v2/full`, mã tại `94f5a33`, chạy ngày 2026-12-05 trên AMD Ryzen 5 7535HS, Linux 7.0.0-44, Docker 29.10.0.
+### Khi JVM đã nóng (số chính)
+
+ATOMIC 200 VU, làm nóng 300 giây ở 200 VU, rồi trung vị của 5 lượt 60 giây. Monolith chạy xen kẽ trong cùng phiên với từng bước. Cả 30 lượt đo đều qua đối soát.
+
+| Bước của hai dịch vụ | Order + Inventory, xác nhận/s (min–max) | Monolith cùng phiên |
+|---|---:|---:|
+| B0: 1 Order, còn đọc Hibernate thừa | 586,6 (578,3–613,7) | 1.908,3 |
+| B2: bỏ đọc Hibernate thừa, 1 Order | 1.047,1 (1.006,7–1.080,9) | 1.887,1 |
+| B3: B2 và 2 Order | 1.108,3 (999,3–1.141,0) | 1.852,5 |
+
+B0 → B3 gấp 1,89 lần. Khoảng 88% mức tăng đến từ B2. Order thứ hai thêm 61,2 đơn/s, nằm trong độ dao động, vì order_db đã dùng 99% của 1 CPU. Cả hai hệ khi nóng đều bị PostgreSQL giới hạn: order_db có 1 CPU, mono-db có 2 CPU (dùng khoảng 190%). Vì vậy tài liệu không ghi tỷ số giữa hai kiến trúc. [Ablation khi đã nóng](../../load-test/results/purchase-matrix-v2/long-ablation/README.md)
+
+### Lịch sử: chiến dịch đầy đủ với lượt 10 giây
+
+Bảng dưới đây dùng giao thức cũ: làm nóng 15 giây ở 100 VU, rồi 3 lượt 10 giây. JVM chưa nóng hẳn, nên thông lượng thấp hơn và mức tăng giữa các bước bị phóng đại (B0 → B3 gấp 3,08 lần ở giao thức này). Chiến dịch vẫn là nguồn của số liệu đối soát trên cả 4 chế độ và 3 mức VU.
+
+Chiến dịch `purchase-matrix-v2/full`, mã tại `94f5a33` (cây giống `31fe795` sau khi viết lại lịch sử nhánh), chạy ngày 2026-12-05 trên AMD Ryzen 5 7535HS, Linux 7.0.0-44, Docker 29.10.0.
 
 | Chế độ | VU | Kiến trúc | HTTP/s | Chấp nhận/s | Xác nhận/s (min–max) | HTTP p50/p95/p99 (ms) | HTTP ngoài 2xx | Tổng xác nhận / yêu cầu |
 |---|---:|---|---:|---:|---:|---:|---:|---:|
@@ -65,7 +81,7 @@ Chiến dịch `purchase-matrix-v2/full`, mã tại `94f5a33`, chạy ngày 2026
 
 Cả 72 lượt đo đều có số lượng bán vượt tồn bằng 0, chênh lệch `tồn đầu − lượng đã mua − tồn cuối` bằng 0 cho từng SKU, và không còn PENDING. Tổng 323.406 yêu cầu HTTP, trong đó 140.343 qua hai dịch vụ. 8 phản hồi 202 phía hai dịch vụ (REDIS, 200 VU) đều tới trạng thái cuối, chậm nhất 511 ms. Ở chế độ OPTIMISTIC, yêu cầu tranh cùng phiên bản có thể bị từ chối ngay cả khi còn hàng. Các phản hồi 409 của REDIS phía monolith cũng được tính vào tỷ lệ thất bại.
 
-Monolith vẫn có trung vị xác nhận/giây cao hơn ở cả 12 tổ hợp. ATOMIC 200 VU: monolith 666,0, hai dịch vụ 560,1 (chiến dịch đầu: 663,9 và 212,2). Tài liệu không ghi tỷ số giữa hai kiến trúc, vì hai bên chưa cùng bão hòa CPU. Phía hai dịch vụ, Inventory chạm trần 2 × 0,5 CPU còn Order chỉ dùng 25–68% mỗi node. Phía monolith, ở 100–200 VU, thông lượng bị giới hạn bởi một JVM kẹt ở pool 10 kết nối, JVM kia thường còn dư CPU, và khoảng một phần tư CPU vẫn dùng cho JIT. Khóa dòng PostgreSQL không phải giới hạn. Các lượt 10 giây đo khi JVM chưa nóng hẳn. Với lượt 60 giây sau 300 giây làm nóng, ATOMIC 200 VU đạt trung vị 1.024,4 xác nhận/s (949,0–1.145,9) cho hai dịch vụ và 1.736,7 (1.606,1–1.834,7) cho monolith. Khi đó cả hai bị giới hạn bởi PostgreSQL: order_db 99% của 1 CPU, mono-db khoảng 190% của 2 CPU. [Lượt dài](../../load-test/results/purchase-matrix-v2/README.md#lượt-dài-ở-atomic-200-vu) · [Điều tra monolith](../../load-test/results/purchase-matrix-v2/mono-investigation/README.md) · [Số đo CPU từng container và các bước ablation](../../load-test/results/purchase-matrix-v2/README.md)
+Monolith vẫn có trung vị xác nhận/giây cao hơn ở cả 12 tổ hợp. ATOMIC 200 VU: monolith 666,0, hai dịch vụ 560,1 (chiến dịch đầu: 663,9 và 212,2). Tài liệu không ghi tỷ số giữa hai kiến trúc, vì hai bên chưa cùng bão hòa CPU. Phía hai dịch vụ, Inventory chạm trần 2 × 0,5 CPU còn Order chỉ dùng 25–68% mỗi node. Phía monolith, ở 100–200 VU, thông lượng bị giới hạn bởi một JVM kẹt ở pool 10 kết nối, JVM kia thường còn dư CPU, và khoảng một phần tư CPU vẫn dùng cho JIT. Khóa dòng PostgreSQL không phải giới hạn. Các lượt 10 giây đo khi JVM chưa nóng hẳn. Số khi đã nóng ở mục trên thay cho các số này khi báo cáo thông lượng. [Lượt dài](../../load-test/results/purchase-matrix-v2/README.md#lượt-dài-ở-atomic-200-vu) · [Điều tra monolith](../../load-test/results/purchase-matrix-v2/mono-investigation/README.md) · [Số đo CPU từng container và các bước ablation](../../load-test/results/purchase-matrix-v2/README.md)
 
 Phân tích nguyên nhân chênh lệch và các bước đo lại: [Kế hoạch cải thiện thông lượng](KE_HOACH_CAI_THIEN_THONG_LUONG.md).
 
