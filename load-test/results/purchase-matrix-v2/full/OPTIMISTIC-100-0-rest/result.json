@@ -1,0 +1,98 @@
+{
+  "arch": "rest",
+  "mode": "OPTIMISTIC",
+  "vus": 100,
+  "rep": 0,
+  "seconds": 15,
+  "http": {
+    "201": 1745,
+    "409": 191
+  },
+  "total": 1936,
+  "accepted_rps": 111.23151453340132,
+  "confirmed_rps": 111.23151453340132,
+  "http_rps": 123.40642529321774,
+  "error_rate": 0.09865702479338845,
+  "outcomes": {
+    "CONFIRMED": 1745,
+    "REJECTED": 191
+  },
+  "confirmed": 1745,
+  "accepted_to_terminal_ms": [],
+  "unmatched_202": 0,
+  "latency_ms": {
+    "med": 394.8570935,
+    "p(95)": 2696.36758775,
+    "p(99)": 3871.2826615500057,
+    "max": 7006.26913,
+    "min": 84.774802,
+    "avg": 792.172476996899
+  },
+  "cpu_mean_pct": {
+    "order-a": 69.1,
+    "order-b": 67.1,
+    "inventory-a": 45.9,
+    "inventory-b": 47.6,
+    "order-db": 17.6,
+    "inventory-db": 14.0,
+    "dist-redis": 0.4
+  },
+  "cpu_median_1s_pct": {
+    "order-a": 72.5,
+    "order-b": 75.4,
+    "inventory-a": 49.8,
+    "inventory-b": 49.8,
+    "order-db": 18.0,
+    "inventory-db": 13.4,
+    "dist-redis": 0.4
+  },
+  "verification": {
+    "orders": {
+      "CONFIRMED": 1745,
+      "REJECTED": 191
+    },
+    "reservations": {
+      "RESERVED": 1745,
+      "REJECTED": 191
+    },
+    "pending_ids": [],
+    "historical_count": 0,
+    "stock": {
+      "1": 99944,
+      "2": 99945,
+      "3": 99944,
+      "4": 99944,
+      "5": 99947,
+      "6": 99945,
+      "7": 99944,
+      "8": 99951,
+      "9": 99944,
+      "10": 99946,
+      "11": 99949,
+      "12": 99942,
+      "13": 99944,
+      "14": 99945,
+      "15": 99945,
+      "16": 99945,
+      "17": 99946,
+      "18": 99945,
+      "19": 99947,
+      "20": 99944,
+      "21": 99946,
+      "22": 99942,
+      "23": 99945,
+      "24": 99944,
+      "25": 99948,
+      "26": 99948,
+      "27": 99948,
+      "28": 99944,
+      "29": 99947,
+      "30": 99949,
+      "31": 99946,
+      "32": 99942
+    },
+    "issues": []
+  },
+  "stock_remaining": 3198255,
+  "balance_delta": 0
+}
