@@ -69,17 +69,17 @@ Maven cần Java 21 và Docker để chạy Testcontainers. Tùy chọn `--recov
 
 ## Kết quả kiểm chứng
 
-**72 lượt đo, 237.961 yêu cầu HTTP, không có sai lệch tồn kho** và không còn đơn `PENDING` cuối mỗi lượt. Trong diễn tập dừng Inventory và khởi động lại Order, **96/96 đơn đang chờ** được xác nhận. Ở lượt lặp với gián đoạn kéo dài qua nhiều chu kỳ đối soát, đơn lâu nhất hoàn tất sau **27,87 giây**. [Kết quả kiểm thử độ tin cậy](docs/KIEM_THU_DO_TIN_CAY.md)
+**72 lượt đo, 323.406 yêu cầu HTTP, không có sai lệch tồn kho** và không còn đơn `PENDING` cuối mỗi lượt. Trong diễn tập dừng Inventory và khởi động lại Order, **96/96 đơn đang chờ** được xác nhận. Ở lượt lặp với gián đoạn kéo dài qua nhiều chu kỳ đối soát, đơn lâu nhất hoàn tất sau **27,87 giây**. [Kết quả kiểm thử độ tin cậy](docs/KIEM_THU_DO_TIN_CAY.md)
 
-Thông lượng xác nhận trung vị của ba lượt, chế độ ATOMIC, tính theo đơn đã commit mỗi giây.
+Thông lượng xác nhận trung vị của ba lượt, chế độ ATOMIC, tính theo đơn đã commit mỗi giây. Hai kiến trúc dùng cùng ngân sách 3 CPU / 1.536 MiB cho JVM. Cột cuối là chiến dịch đầu, khi chỉ có 1 Order × 1 CPU và luồng mua còn đọc lại đơn qua Hibernate.
 
-| VU | Monolith | Order + Inventory |
-| ---: | ---: | ---: |
-| 20 | 359,7 | 116,0 |
-| 100 | 484,5 | 170,7 |
-| 200 | 663,9 | 212,2 |
+| VU | Monolith | Order + Inventory | Order + Inventory, chiến dịch đầu |
+| ---: | ---: | ---: | ---: |
+| 20 | 482,8 | 251,8 | 116,0 |
+| 100 | 505,0 | 473,9 | 170,7 |
+| 200 | 666,0 | 560,1 | 212,2 |
 
-Monolith có thông lượng xác nhận cao hơn ở cả 12 tổ hợp chế độ khóa và mức tải. Tách dịch vụ xác định rõ chủ sở hữu tồn kho. Mỗi lượt mua cần thêm một chặng HTTP và các giao dịch riêng. Vận hành cần thêm đối soát, bù trừ và sao lưu đồng bộ hai DB. Benchmark chạy ngắn trên một máy Docker với tải vòng kín. Cấu hình Compose dành cho chạy thử cục bộ. Khả năng mở rộng đa máy, chuyển đổi dự phòng PostgreSQL và thời gian phục hồi khi mất kết nối kéo dài vẫn cần kiểm chứng. [Phương pháp, số liệu gốc và cách tái hiện](docs/benchmarks/README.md)
+Monolith vẫn có thông lượng xác nhận cao hơn ở cả 12 tổ hợp chế độ khóa và mức tải. Ở ATOMIC 200 VU, hai dịch vụ tăng từ 216,6 (đo lại mã cũ trên cùng máy) lên 560,1 đơn/s, monolith đạt 666,0. Đo CPU từng container cho thấy Order từng bão hòa 1 CPU. Nguyên nhân chính là các lệnh đọc dư qua Hibernate trong luồng mua: tìm đơn theo khóa trước khi INSERT và đọc lại cả đơn sau khi xong. Bỏ các lệnh đó và chạy hai Order đã gỡ nút cổ chai. Pool kết nối HTTP không giúp và đã được hoàn tác. README không ghi tỷ số giữa hai kiến trúc, vì hai bên chưa cùng bão hòa CPU: Inventory chạm trần 2 × 0,5 CPU còn Order dư CPU, còn monolith bị giới hạn bởi một JVM kẹt ở pool kết nối. Kết quả cũng dao động giữa các đợt đo (B3 ablation 667,7 so với 560,1 ở chiến dịch đầy đủ). [Các bước và số đo](load-test/results/purchase-matrix-v2/README.md) · [Điều tra monolith](load-test/results/purchase-matrix-v2/mono-investigation/README.md) Tách dịch vụ xác định rõ chủ sở hữu tồn kho. Mỗi lượt mua cần thêm một chặng HTTP và các giao dịch riêng. Vận hành cần thêm đối soát, bù trừ và sao lưu đồng bộ hai DB. Benchmark chạy ngắn trên một máy Docker với tải vòng kín. Cấu hình Compose dành cho chạy thử cục bộ. Khả năng mở rộng đa máy, chuyển đổi dự phòng PostgreSQL và thời gian phục hồi khi mất kết nối kéo dài vẫn cần kiểm chứng. [Phương pháp, số liệu gốc và cách tái hiện](docs/benchmarks/README.md)
 
 ## Tài liệu và mốc Git
 
