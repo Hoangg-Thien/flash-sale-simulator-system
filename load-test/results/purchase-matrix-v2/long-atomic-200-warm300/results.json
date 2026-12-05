@@ -1,0 +1,862 @@
+[
+  {
+    "arch": "mono",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 0,
+    "seconds": 300,
+    "http": {
+      "201": 265610
+    },
+    "total": 265610,
+    "accepted_rps": 885.0657443136001,
+    "confirmed_rps": 885.0657443136001,
+    "http_rps": 885.0657443136001,
+    "error_rate": 0.0,
+    "outcomes": {
+      "SUCCESS": 265610
+    },
+    "confirmed": 265610,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "p(99)": 1695.3239198499987,
+      "max": 5086.265889,
+      "min": 1.294702,
+      "avg": 225.65823119531456,
+      "med": 34.741511,
+      "p(95)": 988.6207387999995
+    },
+    "cpu_mean_pct": {
+      "mono-a": 105.5,
+      "mono-b": 149.0,
+      "mono-db": 110.5,
+      "mono-redis": 0.5
+    },
+    "cpu_median_1s_pct": {
+      "mono-a": 116.1,
+      "mono-b": 149.7,
+      "mono-db": 89.9,
+      "mono-redis": 0.5
+    },
+    "verification": {
+      "issues": [],
+      "pending_ids": []
+    },
+    "stock_remaining": 2934390,
+    "balance_delta": 0
+  },
+  {
+    "arch": "rest",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 0,
+    "seconds": 300,
+    "http": {
+      "201": 189540,
+      "202": 12
+    },
+    "total": 189552,
+    "accepted_rps": 631.5747386097839,
+    "confirmed_rps": 631.5747386097839,
+    "http_rps": 631.5747386097839,
+    "error_rate": 0.0,
+    "outcomes": {
+      "CONFIRMED": 189552
+    },
+    "confirmed": 189552,
+    "accepted_to_terminal_ms": [
+      671.58203125,
+      886.79296875,
+      888.4150390625,
+      1485.426025390625,
+      1587.260986328125,
+      1696.638916015625,
+      1741.055908203125,
+      2954.987060546875,
+      3367.489990234375,
+      4346.10888671875,
+      4638.342041015625,
+      5276.68701171875
+    ],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "p(99)": 2101.80806515,
+      "max": 7538.015157,
+      "min": 2.647444,
+      "avg": 316.3080538545099,
+      "med": 101.7814765,
+      "p(95)": 1297.3684935
+    },
+    "cpu_mean_pct": {
+      "order-a": 51.8,
+      "order-b": 52.1,
+      "inventory-a": 47.8,
+      "inventory-b": 38.7,
+      "order-db": 62.5,
+      "inventory-db": 37.0,
+      "dist-redis": 0.4
+    },
+    "cpu_median_1s_pct": {
+      "order-a": 49.1,
+      "order-b": 49.5,
+      "inventory-a": 49.6,
+      "inventory-b": 38.6,
+      "order-db": 57.7,
+      "inventory-db": 35.5,
+      "dist-redis": 0.4
+    },
+    "verification": {
+      "orders": {
+        "CONFIRMED": 189552
+      },
+      "reservations": {
+        "RESERVED": 189552
+      },
+      "pending_ids": [],
+      "historical_count": 0,
+      "stock": {
+        "1": 94076,
+        "2": 94076,
+        "3": 94076,
+        "4": 94076,
+        "5": 94076,
+        "6": 94076,
+        "7": 94076,
+        "8": 94076,
+        "9": 94076,
+        "10": 94076,
+        "11": 94076,
+        "12": 94076,
+        "13": 94076,
+        "14": 94076,
+        "15": 94076,
+        "16": 94076,
+        "17": 94077,
+        "18": 94077,
+        "19": 94077,
+        "20": 94077,
+        "21": 94077,
+        "22": 94077,
+        "23": 94077,
+        "24": 94077,
+        "25": 94077,
+        "26": 94077,
+        "27": 94077,
+        "28": 94077,
+        "29": 94077,
+        "30": 94077,
+        "31": 94077,
+        "32": 94077
+      },
+      "issues": []
+    },
+    "stock_remaining": 3010448,
+    "balance_delta": 0
+  },
+  {
+    "arch": "mono",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 1,
+    "seconds": 60,
+    "http": {
+      "201": 96558
+    },
+    "total": 96558,
+    "accepted_rps": 1606.0611100946423,
+    "confirmed_rps": 1606.0611100946423,
+    "http_rps": 1606.0611100946423,
+    "error_rate": 0.0,
+    "outcomes": {
+      "SUCCESS": 96558
+    },
+    "confirmed": 96558,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "min": 1.305753,
+      "avg": 124.10890440687513,
+      "med": 35.793534,
+      "p(95)": 462.4125722999997,
+      "p(99)": 692.2360592999993,
+      "max": 2092.586343
+    },
+    "cpu_mean_pct": {
+      "mono-a": 144.7,
+      "mono-b": 133.8,
+      "mono-db": 178.8,
+      "mono-redis": 0.5
+    },
+    "cpu_median_1s_pct": {
+      "mono-a": 149.1,
+      "mono-b": 135.5,
+      "mono-db": 188.7,
+      "mono-redis": 0.5
+    },
+    "verification": {
+      "issues": [],
+      "pending_ids": []
+    },
+    "stock_remaining": 3103442,
+    "balance_delta": 0
+  },
+  {
+    "arch": "rest",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 1,
+    "seconds": 60,
+    "http": {
+      "201": 59837
+    },
+    "total": 59837,
+    "accepted_rps": 995.1272243472475,
+    "confirmed_rps": 995.1268122236828,
+    "http_rps": 995.1272243472475,
+    "error_rate": 0.0,
+    "outcomes": {
+      "CONFIRMED": 59837
+    },
+    "confirmed": 59837,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "max": 2941.788654,
+      "min": 2.91612,
+      "avg": 200.4150972646679,
+      "med": 103.080663,
+      "p(95)": 602.3951201999996,
+      "p(99)": 978.76264944
+    },
+    "cpu_mean_pct": {
+      "order-a": 62.1,
+      "order-b": 63.6,
+      "inventory-a": 36.1,
+      "inventory-b": 42.2,
+      "order-db": 93.3,
+      "inventory-db": 51.6,
+      "dist-redis": 0.4
+    },
+    "cpu_median_1s_pct": {
+      "order-a": 64.1,
+      "order-b": 64.5,
+      "inventory-a": 36.7,
+      "inventory-b": 41.2,
+      "order-db": 98.9,
+      "inventory-db": 53.0,
+      "dist-redis": 0.4
+    },
+    "verification": {
+      "orders": {
+        "CONFIRMED": 59837
+      },
+      "reservations": {
+        "RESERVED": 59837
+      },
+      "pending_ids": [],
+      "historical_count": 0,
+      "stock": {
+        "1": 98130,
+        "2": 98130,
+        "3": 98130,
+        "4": 98130,
+        "5": 98130,
+        "6": 98130,
+        "7": 98130,
+        "8": 98130,
+        "9": 98130,
+        "10": 98130,
+        "11": 98130,
+        "12": 98130,
+        "13": 98130,
+        "14": 98130,
+        "15": 98130,
+        "16": 98130,
+        "17": 98130,
+        "18": 98130,
+        "19": 98130,
+        "20": 98130,
+        "21": 98130,
+        "22": 98130,
+        "23": 98130,
+        "24": 98130,
+        "25": 98130,
+        "26": 98130,
+        "27": 98130,
+        "28": 98130,
+        "29": 98130,
+        "30": 98131,
+        "31": 98131,
+        "32": 98131
+      },
+      "issues": []
+    },
+    "stock_remaining": 3140163,
+    "balance_delta": 0
+  },
+  {
+    "arch": "rest",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 2,
+    "seconds": 60,
+    "http": {
+      "201": 68867
+    },
+    "total": 68867,
+    "accepted_rps": 1145.8926105259657,
+    "confirmed_rps": 1145.8926105259657,
+    "http_rps": 1145.8926105259657,
+    "error_rate": 0.0,
+    "outcomes": {
+      "CONFIRMED": 68867
+    },
+    "confirmed": 68867,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "min": 3.275358,
+      "avg": 174.15703936256745,
+      "med": 109.227617,
+      "p(95)": 488.4153674999999,
+      "p(99)": 618.2123840199997,
+      "max": 1094.962257
+    },
+    "cpu_mean_pct": {
+      "order-a": 65.1,
+      "order-b": 65.6,
+      "inventory-a": 37.5,
+      "inventory-b": 38.2,
+      "order-db": 98.0,
+      "inventory-db": 55.0,
+      "dist-redis": 0.5
+    },
+    "cpu_median_1s_pct": {
+      "order-a": 66.1,
+      "order-b": 66.5,
+      "inventory-a": 37.3,
+      "inventory-b": 38.5,
+      "order-db": 99.1,
+      "inventory-db": 55.5,
+      "dist-redis": 0.5
+    },
+    "verification": {
+      "orders": {
+        "CONFIRMED": 68867
+      },
+      "reservations": {
+        "RESERVED": 68867
+      },
+      "pending_ids": [],
+      "historical_count": 0,
+      "stock": {
+        "1": 97847,
+        "2": 97847,
+        "3": 97847,
+        "4": 97848,
+        "5": 97848,
+        "6": 97848,
+        "7": 97848,
+        "8": 97848,
+        "9": 97848,
+        "10": 97848,
+        "11": 97848,
+        "12": 97848,
+        "13": 97848,
+        "14": 97848,
+        "15": 97848,
+        "16": 97848,
+        "17": 97848,
+        "18": 97848,
+        "19": 97848,
+        "20": 97848,
+        "21": 97848,
+        "22": 97848,
+        "23": 97848,
+        "24": 97848,
+        "25": 97848,
+        "26": 97848,
+        "27": 97848,
+        "28": 97848,
+        "29": 97848,
+        "30": 97848,
+        "31": 97848,
+        "32": 97848
+      },
+      "issues": []
+    },
+    "stock_remaining": 3131133,
+    "balance_delta": 0
+  },
+  {
+    "arch": "mono",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 2,
+    "seconds": 60,
+    "http": {
+      "201": 105039
+    },
+    "total": 105039,
+    "accepted_rps": 1747.562639337171,
+    "confirmed_rps": 1747.562639337171,
+    "http_rps": 1747.562639337171,
+    "error_rate": 0.0,
+    "outcomes": {
+      "SUCCESS": 105039
+    },
+    "confirmed": 105039,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "p(99)": 609.7320186199996,
+      "max": 1267.820154,
+      "min": 1.265617,
+      "avg": 114.09044193281464,
+      "med": 20.391042,
+      "p(95)": 420.7627903999992
+    },
+    "cpu_mean_pct": {
+      "mono-a": 147.6,
+      "mono-b": 132.8,
+      "mono-db": 187.9,
+      "mono-redis": 0.5
+    },
+    "cpu_median_1s_pct": {
+      "mono-a": 149.6,
+      "mono-b": 133.6,
+      "mono-db": 190.0,
+      "mono-redis": 0.5
+    },
+    "verification": {
+      "issues": [],
+      "pending_ids": []
+    },
+    "stock_remaining": 3094961,
+    "balance_delta": 0
+  },
+  {
+    "arch": "mono",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 3,
+    "seconds": 60,
+    "http": {
+      "201": 103615
+    },
+    "total": 103615,
+    "accepted_rps": 1722.9538727593203,
+    "confirmed_rps": 1722.9538727593203,
+    "http_rps": 1722.9538727593203,
+    "error_rate": 0.0,
+    "outcomes": {
+      "SUCCESS": 103615
+    },
+    "confirmed": 103615,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "p(99)": 622.22863614,
+      "max": 1335.707836,
+      "min": 1.291516,
+      "avg": 115.66034232299464,
+      "med": 25.108039,
+      "p(95)": 425.7951677999997
+    },
+    "cpu_mean_pct": {
+      "mono-a": 147.5,
+      "mono-b": 133.9,
+      "mono-db": 188.8,
+      "mono-redis": 0.5
+    },
+    "cpu_median_1s_pct": {
+      "mono-a": 149.7,
+      "mono-b": 134.8,
+      "mono-db": 191.0,
+      "mono-redis": 0.5
+    },
+    "verification": {
+      "issues": [],
+      "pending_ids": []
+    },
+    "stock_remaining": 3096385,
+    "balance_delta": 0
+  },
+  {
+    "arch": "rest",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 3,
+    "seconds": 60,
+    "http": {
+      "201": 56969
+    },
+    "total": 56969,
+    "accepted_rps": 949.0088289188739,
+    "confirmed_rps": 949.0075320960501,
+    "http_rps": 949.0088289188739,
+    "error_rate": 0.0,
+    "outcomes": {
+      "CONFIRMED": 56969
+    },
+    "confirmed": 56969,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "avg": 210.3394872004068,
+      "med": 106.204685,
+      "p(95)": 600.6130173999999,
+      "p(99)": 811.5152116799999,
+      "max": 1571.702524,
+      "min": 3.794888
+    },
+    "cpu_mean_pct": {
+      "order-a": 58.5,
+      "order-b": 57.2,
+      "inventory-a": 33.0,
+      "inventory-b": 33.0,
+      "order-db": 98.2,
+      "inventory-db": 48.1,
+      "dist-redis": 0.5
+    },
+    "cpu_median_1s_pct": {
+      "order-a": 57.0,
+      "order-b": 57.0,
+      "inventory-a": 33.1,
+      "inventory-b": 33.2,
+      "order-db": 99.2,
+      "inventory-db": 48.4,
+      "dist-redis": 0.4
+    },
+    "verification": {
+      "orders": {
+        "CONFIRMED": 56969
+      },
+      "reservations": {
+        "RESERVED": 56969
+      },
+      "pending_ids": [],
+      "historical_count": 0,
+      "stock": {
+        "1": 98219,
+        "2": 98219,
+        "3": 98219,
+        "4": 98219,
+        "5": 98219,
+        "6": 98219,
+        "7": 98219,
+        "8": 98219,
+        "9": 98219,
+        "10": 98220,
+        "11": 98220,
+        "12": 98220,
+        "13": 98220,
+        "14": 98220,
+        "15": 98220,
+        "16": 98220,
+        "17": 98220,
+        "18": 98220,
+        "19": 98220,
+        "20": 98220,
+        "21": 98220,
+        "22": 98220,
+        "23": 98220,
+        "24": 98220,
+        "25": 98220,
+        "26": 98220,
+        "27": 98220,
+        "28": 98220,
+        "29": 98220,
+        "30": 98220,
+        "31": 98220,
+        "32": 98220
+      },
+      "issues": []
+    },
+    "stock_remaining": 3143031,
+    "balance_delta": 0
+  },
+  {
+    "arch": "rest",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 4,
+    "seconds": 60,
+    "http": {
+      "201": 61564
+    },
+    "total": 61564,
+    "accepted_rps": 1024.3764455315397,
+    "confirmed_rps": 1024.3764455315397,
+    "http_rps": 1024.3764455315397,
+    "error_rate": 0.0,
+    "outcomes": {
+      "CONFIRMED": 61564
+    },
+    "confirmed": 61564,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "p(99)": 781.7483741100002,
+      "max": 1493.881045,
+      "min": 3.591314,
+      "avg": 194.82776506516782,
+      "med": 106.1973965,
+      "p(95)": 578.1176492000001
+    },
+    "cpu_mean_pct": {
+      "order-a": 58.3,
+      "order-b": 57.0,
+      "inventory-a": 32.8,
+      "inventory-b": 33.0,
+      "order-db": 98.2,
+      "inventory-db": 48.8,
+      "dist-redis": 0.5
+    },
+    "cpu_median_1s_pct": {
+      "order-a": 58.1,
+      "order-b": 56.8,
+      "inventory-a": 32.8,
+      "inventory-b": 33.3,
+      "order-db": 99.0,
+      "inventory-db": 49.8,
+      "dist-redis": 0.5
+    },
+    "verification": {
+      "orders": {
+        "CONFIRMED": 61564
+      },
+      "reservations": {
+        "RESERVED": 61564
+      },
+      "pending_ids": [],
+      "historical_count": 0,
+      "stock": {
+        "1": 98076,
+        "2": 98076,
+        "3": 98076,
+        "4": 98076,
+        "5": 98076,
+        "6": 98076,
+        "7": 98076,
+        "8": 98076,
+        "9": 98076,
+        "10": 98076,
+        "11": 98076,
+        "12": 98076,
+        "13": 98076,
+        "14": 98076,
+        "15": 98076,
+        "16": 98076,
+        "17": 98076,
+        "18": 98076,
+        "19": 98076,
+        "20": 98076,
+        "21": 98076,
+        "22": 98076,
+        "23": 98076,
+        "24": 98076,
+        "25": 98076,
+        "26": 98076,
+        "27": 98076,
+        "28": 98076,
+        "29": 98077,
+        "30": 98077,
+        "31": 98077,
+        "32": 98077
+      },
+      "issues": []
+    },
+    "stock_remaining": 3138436,
+    "balance_delta": 0
+  },
+  {
+    "arch": "mono",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 4,
+    "seconds": 60,
+    "http": {
+      "201": 110271
+    },
+    "total": 110271,
+    "accepted_rps": 1834.6699054971384,
+    "confirmed_rps": 1834.6699054971384,
+    "http_rps": 1834.6699054971384,
+    "error_rate": 0.0,
+    "outcomes": {
+      "SUCCESS": 110271
+    },
+    "confirmed": 110271,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "min": 1.252913,
+      "avg": 108.68079838649497,
+      "med": 13.167537,
+      "p(95)": 403.55755250000004,
+      "p(99)": 590.8089112000002,
+      "max": 1460.24516
+    },
+    "cpu_mean_pct": {
+      "mono-a": 148.0,
+      "mono-b": 130.7,
+      "mono-db": 188.0,
+      "mono-redis": 0.5
+    },
+    "cpu_median_1s_pct": {
+      "mono-a": 149.9,
+      "mono-b": 132.8,
+      "mono-db": 190.6,
+      "mono-redis": 0.4
+    },
+    "verification": {
+      "issues": [],
+      "pending_ids": []
+    },
+    "stock_remaining": 3089729,
+    "balance_delta": 0
+  },
+  {
+    "arch": "mono",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 5,
+    "seconds": 60,
+    "http": {
+      "201": 104397
+    },
+    "total": 104397,
+    "accepted_rps": 1736.6503643078152,
+    "confirmed_rps": 1736.6503643078152,
+    "http_rps": 1736.6503643078152,
+    "error_rate": 0.0,
+    "outcomes": {
+      "SUCCESS": 104397
+    },
+    "confirmed": 104397,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "avg": 114.73288447398845,
+      "med": 60.673804,
+      "p(95)": 399.2557029999999,
+      "p(99)": 591.0256984399994,
+      "max": 1318.723509,
+      "min": 1.270947
+    },
+    "cpu_mean_pct": {
+      "mono-a": 147.5,
+      "mono-b": 136.6,
+      "mono-db": 190.6,
+      "mono-redis": 0.5
+    },
+    "cpu_median_1s_pct": {
+      "mono-a": 149.7,
+      "mono-b": 138.2,
+      "mono-db": 193.4,
+      "mono-redis": 0.5
+    },
+    "verification": {
+      "issues": [],
+      "pending_ids": []
+    },
+    "stock_remaining": 3095603,
+    "balance_delta": 0
+  },
+  {
+    "arch": "rest",
+    "mode": "ATOMIC",
+    "vus": 200,
+    "rep": 5,
+    "seconds": 60,
+    "http": {
+      "201": 64337
+    },
+    "total": 64337,
+    "accepted_rps": 1070.5347931711538,
+    "confirmed_rps": 1070.534132136634,
+    "http_rps": 1070.5347931711538,
+    "error_rate": 0.0,
+    "outcomes": {
+      "CONFIRMED": 64337
+    },
+    "confirmed": 64337,
+    "accepted_to_terminal_ms": [],
+    "unmatched_202": 0,
+    "latency_ms": {
+      "min": 3.365488,
+      "avg": 186.35169526544414,
+      "med": 101.56803,
+      "p(95)": 515.3990151999999,
+      "p(99)": 702.0789483599999,
+      "max": 1323.175086
+    },
+    "cpu_mean_pct": {
+      "order-a": 63.5,
+      "order-b": 61.7,
+      "inventory-a": 35.7,
+      "inventory-b": 35.9,
+      "order-db": 97.9,
+      "inventory-db": 53.2,
+      "dist-redis": 0.4
+    },
+    "cpu_median_1s_pct": {
+      "order-a": 64.0,
+      "order-b": 63.3,
+      "inventory-a": 36.2,
+      "inventory-b": 36.4,
+      "order-db": 99.1,
+      "inventory-db": 54.5,
+      "dist-redis": 0.4
+    },
+    "verification": {
+      "orders": {
+        "CONFIRMED": 64337
+      },
+      "reservations": {
+        "RESERVED": 64337
+      },
+      "pending_ids": [],
+      "historical_count": 0,
+      "stock": {
+        "1": 97989,
+        "2": 97989,
+        "3": 97989,
+        "4": 97989,
+        "5": 97989,
+        "6": 97989,
+        "7": 97989,
+        "8": 97989,
+        "9": 97989,
+        "10": 97989,
+        "11": 97989,
+        "12": 97989,
+        "13": 97989,
+        "14": 97989,
+        "15": 97989,
+        "16": 97989,
+        "17": 97989,
+        "18": 97990,
+        "19": 97990,
+        "20": 97990,
+        "21": 97990,
+        "22": 97990,
+        "23": 97990,
+        "24": 97990,
+        "25": 97990,
+        "26": 97990,
+        "27": 97990,
+        "28": 97990,
+        "29": 97990,
+        "30": 97990,
+        "31": 97990,
+        "32": 97990
+      },
+      "issues": []
+    },
+    "stock_remaining": 3135663,
+    "balance_delta": 0
+  }
+]

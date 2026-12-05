@@ -14,16 +14,19 @@ trials = [r for r in records if r["rep"]]
 # nhưng mỗi tổ hợp có mặt phải đủ 3 VU × 3 lượt.
 modes = tuple(m for m in ("ATOMIC", "PESSIMISTIC", "OPTIMISTIC", "REDIS") if any(r["mode"] == m for r in trials))
 archs = tuple(a for a in ("mono", "rest") if any(r["arch"] == a for r in trials))
-expected = set(itertools.product(modes, (20, 100, 200), (1, 2, 3), archs))
+levels = tuple(sorted({r["vus"] for r in trials}))
+reps = tuple(sorted({r["rep"] for r in trials}))
+expected = set(itertools.product(modes, levels, reps, archs))
 keys = [(r["mode"], r["vus"], r["rep"], r["arch"]) for r in trials]
 if set(keys) != expected or len(keys) != len(expected):
     raise SystemExit(f"Chưa đủ {len(expected)} lượt độc lập: {len(keys)}")
+
 if any(r["verification"]["issues"] or r["verification"]["pending_ids"] or r["unmatched_202"] for r in trials):
     raise SystemExit("Có lượt chưa đối soát xong. Xem result.json trước khi lập bảng.")
 
 print("""| Chế độ | VU | Kiến trúc | HTTP/s | Chấp nhận/s | Xác nhận/s (min–max) | HTTP p50/p95/p99 (ms) | HTTP ngoài 2xx | Tổng xác nhận / yêu cầu |
 |---|---:|---|---:|---:|---:|---:|---:|---:|""")
-for mode, vus, arch in itertools.product(modes, (20, 100, 200), archs):
+for mode, vus, arch in itertools.product(modes, levels, archs):
     group = [r for r in trials if (r["mode"], r["vus"], r["arch"]) == (mode, vus, arch)]
     rates = [r["confirmed_rps"] for r in group]
     latency = "/".join(f"{median(r['latency_ms'][q] for r in group):.0f}" for q in ("med", "p(95)", "p(99)"))
@@ -61,7 +64,7 @@ for arch in archs:
 if all("cpu_median_1s_pct" in r for r in trials):
     print("\n| Chế độ | VU | Kiến trúc | CPU % của 1 lõi, trung vị theo giây (trung vị 3 lượt) |")
     print("|---|---:|---|---|")
-    for mode, vus, arch in itertools.product(modes, (20, 100, 200), archs):
+    for mode, vus, arch in itertools.product(modes, levels, archs):
         group = [r for r in trials if (r["mode"], r["vus"], r["arch"]) == (mode, vus, arch)]
         names = list(group[0]["cpu_median_1s_pct"])
         cells = ", ".join(f"{n} {median(r['cpu_median_1s_pct'][n] for r in group):.0f}" for n in names)

@@ -1,5 +1,7 @@
 # Vì sao hai JVM monolith dùng CPU lệch nhau ở 100–200 VU
 
+> **Phạm vi:** phép đo này dùng lượt ngắn (làm nóng 15 giây, đo 10 giây), giống chiến dịch 10 giây. [Lượt dài](../README.md#lượt-dài-ở-atomic-200-vu) cho thấy sau khoảng 4–5 phút chịu tải, cả hai JVM đều dùng 133–150% CPU và mono-db chạm khoảng 190% của 2 CPU. Hiện tượng một JVM kẹt ở pool là đặc điểm của JVM còn lạnh.
+
 Thư mục này chỉ chứa phép đo. Mã và cấu hình monolith (`monolith-v1`) không đổi. Phép đo dùng cùng compose, cách reset và `purchase.js` như `run.py`, chế độ ATOMIC, làm nóng 15 giây ở 100 VU rồi chạy 10 giây ở mỗi mức VU. Chạy ngày 2026-12-05, trên cùng máy với chiến dịch v2, không có lượt đo nào khác chạy đồng thời.
 
 - [`investigate_mono.py`](../../../benchmark/investigate_mono.py) chỉ đổi một chỗ trong `purchase.js`: gắn tag URL đích cho từng mẫu k6. Script đọc actuator của từng JVM trước và sau lượt chạy, lấy Hikari mỗi giây, CPU cgroup mỗi giây và `pg_stat_activity` của mono-db hai lần mỗi giây. Kết quả nằm trong `ATOMIC-*/summary-investigation.json` và `series.json`.
