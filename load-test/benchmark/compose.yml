@@ -38,8 +38,8 @@ x-mono: &mono
 x-inventory: &inventory
   <<: *app
   image: flashsale-bench-inventory:working
-  cpus: 1
-  mem_limit: 512m
+  cpus: 0.5
+  mem_limit: 256m
   environment:
     <<: *jvm
     SERVER_PORT: 8080
@@ -59,7 +59,9 @@ services:
   mono-b: {<<: *mono}
   inventory-a: *inventory
   inventory-b: *inventory
-  order:
+  # Same 3 CPU / 1,536 MiB JVM budget as mono-a + mono-b: Order 2 x (1 CPU, 512 MiB),
+  # Inventory 2 x (0.5 CPU, 256 MiB). Both Order nodes share order-db and run the reconciler.
+  order-a: &order
     <<: *app
     image: flashsale-bench-order:working
     cpus: 1
@@ -69,5 +71,14 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://order-db:5432/bench
       INVENTORY_BASE_URLS: http://inventory-a:8080,http://inventory-b:8080
       INVENTORY_LOCK_MODE: ${MODE:-ATOMIC}
+      INSTANCE_ID: order-a
     depends_on:
       order-db: {condition: service_healthy}
+  order-b:
+    <<: *order
+    environment:
+      <<: *jvm
+      SPRING_DATASOURCE_URL: jdbc:postgresql://order-db:5432/bench
+      INVENTORY_BASE_URLS: http://inventory-a:8080,http://inventory-b:8080
+      INVENTORY_LOCK_MODE: ${MODE:-ATOMIC}
+      INSTANCE_ID: order-b
