@@ -1,0 +1,30 @@
+sequenceDiagram
+    autonumber
+    participant U as Người vận hành
+    participant SC as SimulationController (profile lab)
+    participant SS as SimulationService
+    participant PS as ProductService
+    participant OS as OrderService
+    participant OD as order_db
+    participant I as Inventory Service
+    U->>SC: POST /api/v1/simulations {productId, initialStock, concurrentUsers 1..200, lockMode?}
+    SC->>SS: runSimulation()
+    SS->>OD: findById(productId)
+    alt lockMode khác inventory.lock-mode
+        SS-->>U: 400 INVALID_ARGUMENT
+    else Hợp lệ
+        SS->>PS: resetStock(productId, initialStock)
+        PS->>I: PUT /internal/v1/inventory/{productId} {stock}
+        I-->>PS: 200 {productId, stock, version}
+        SS->>OD: save SimulationRun
+        par N luồng chờ chung startLatch
+            SS->>OS: createOrder(quantity 1, Idempotency-Key = UUID)
+            OS->>I: luồng mua thông thường (mục 6.2)
+            OS-->>SS: OrderResponse (PENDING / CONFIRMED / REJECTED) hoặc exception (ERROR)
+            SS->>OD: save SimulationRequest
+        end
+        SS->>I: GET /internal/v1/inventory/{productId}
+        I-->>SS: stock cuối
+        SS->>OD: lưu success/failed, overselling = finalStock < 0 hoặc success > initialStock, avg/p95, throughput
+        SS-->>U: 201 SimulationRunResponse (pendingCount, successCount, failedCount, requests)
+    end

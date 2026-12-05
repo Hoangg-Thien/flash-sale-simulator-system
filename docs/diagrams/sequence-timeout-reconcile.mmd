@@ -1,0 +1,36 @@
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant O as Order Service
+    participant OD as order_db
+    participant I as Inventory Service
+    participant ID as inventory_db
+    C->>O: POST /api/v1/orders (Idempotency-Key K)
+    O->>OD: TX claim(): COMMIT PENDING + order_items
+    loop Lần đầu + tối đa inventory.retries (mặc định 2), nghỉ 50 rồi 100 ms
+        O->>I: POST /internal/v1/reservations (cùng orderId)
+        rect rgb(235, 255, 238)
+            I->>ID: TX: ghi RESERVED + trừ kho (chỉ lần chèn đầu tiên)
+            ID-->>I: COMMIT
+        end
+        Note over O,I: Phản hồi mất, read timeout 2000 ms hoặc 5xx
+    end
+    Note over O: State UNKNOWN, finish() không ghi gì
+    O-->>C: 202 PENDING
+    Note over O,OD: @Scheduled reconcile(): đơn có requested_at <= now() - reconcile-age-ms
+    O->>OD: UPDATE orders SET next_attempt_at, cancel_requested (chưa tới cancel-age-ms nên false) RETURNING cancel_requested
+    O->>I: GET /internal/v1/reservations/{orderId}
+    I->>ID: SELECT stock_reservations
+    alt Đã có bản ghi RESERVED
+        I-->>O: 200 RESERVED
+        O->>OD: UPDATE orders SET CONFIRMED WHERE order_status='PENDING' AND cancel_requested=false
+    else 404 (reserve chưa từng đến)
+        I-->>O: 404 (MISSING)
+        O->>I: POST /internal/v1/reservations (cùng orderId và payload)
+        I-->>O: 200 RESERVED hoặc REJECTED
+        O->>OD: UPDATE orders theo kết quả, cùng điều kiện
+    else Timeout, 5xx hoặc phản hồi sai trường
+        Note over O,OD: Giữ PENDING, thử lại ở lượt sau
+    end
+    C->>O: GET /api/v1/orders/{id}
+    O-->>C: 200 CONFIRMED

@@ -1,0 +1,96 @@
+@startuml activity-lock-modes
+skinparam shadowing false
+|Order Service|
+|Inventory Service|
+|DB|
+|Order Service|
+start
+:POST /internal/v1/reservations
+{orderId, productId, quantity};
+|Inventory Service|
+:InventoryLockStrategy.around(productId);
+if (inventory.lock-mode == REDIS?) then (có)
+  :Redisson getLock("lock:inventory-service:" + productId)
+  tryLock(inventory.lock-wait-seconds = 2);
+  if (Lấy được khóa?) then (không / RedisException)
+    :503 "Inventory lock unavailable";
+    |Order Service|
+    stop
+  endif
+  |Inventory Service|
+endif
+:Mở TX READ COMMITTED;
+|DB|
+:INSERT stock_reservations (status RESERVED)
+ON CONFLICT (order_id) DO NOTHING;
+|Inventory Service|
+if (Chèn được dòng mới?) then (không)
+  if (productId, quantity khớp bản ghi đã lưu?) then (không)
+    :409 "Order ID already has a different reservation payload";
+  else (có)
+    :Trả trạng thái đã lưu, không trừ kho;
+  endif
+else (có)
+  :InventoryLockStrategy.deduct();
+  switch (inventory.lock-mode)
+  case (ATOMIC)
+    |DB|
+    :UPDATE inventory SET stock = stock - q, version = version + 1
+    WHERE product_id = ? AND stock >= q;
+    |Inventory Service|
+    :deduct = (1 dòng được cập nhật);
+  case (PESSIMISTIC)
+    |DB|
+    :SELECT ... FOR UPDATE;
+    |Inventory Service|
+    if (Không có dòng hoặc stock < q?) then (có)
+      :deduct = false;
+    else (không)
+      |DB|
+      :updateIfVersionMatches
+      WHERE product_id = ? AND version = ?;
+      |Inventory Service|
+    endif
+  case (OPTIMISTIC / REDIS)
+    |DB|
+    :SELECT (không khóa dòng);
+    |Inventory Service|
+    if (Không có dòng hoặc stock < q?) then (có)
+      :deduct = false;
+    else (không)
+      |DB|
+      :updateIfVersionMatches
+      WHERE product_id = ? AND version = ?;
+      |Inventory Service|
+      note right: Lệch version thì deduct = false,\nkhông thử lại
+    endif
+  case (NONE)
+    |DB|
+    :SELECT (không khóa dòng);
+    |Inventory Service|
+    if (Không có dòng hoặc stock < q?) then (có)
+      :deduct = false;
+    else (không)
+      :Thread.sleep(10);
+      |DB|
+      :UPDATE inventory SET stock = giá trị đã tính
+      WHERE product_id = ? (không điều kiện);
+      |Inventory Service|
+    endif
+  endswitch
+  if (deduct?) then (true)
+    :Trả RESERVED;
+  else (false)
+    |DB|
+    :UPDATE stock_reservations SET status = REJECTED;
+    |Inventory Service|
+    :Trả REJECTED;
+  endif
+endif
+:COMMIT hoặc rollback TX;
+if (REDIS?) then (có)
+  :lock.unlock() sau commit/rollback;
+endif
+|Order Service|
+stop
+@enduml

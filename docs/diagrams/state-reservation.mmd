@@ -1,0 +1,14 @@
+stateDiagram-v2
+    [*] --> RESERVED : reserve() chèn bản ghi mới và deduct() = true (cùng TX)
+    [*] --> REJECTED : reserve() chèn bản ghi mới, deduct() = false rồi updateStatus(REJECTED)
+    [*] --> RELEASED : release() đến khi chưa có bản ghi (tombstone)
+    RESERVED --> RESERVED : reserve() lặp cùng payload, trả trạng thái đã lưu
+    RESERVED --> RELEASED : release() lock FOR UPDATE, restore(stock + quantity)
+    REJECTED --> REJECTED : reserve() hoặc release() lặp, giữ nguyên
+    RELEASED --> RELEASED : reserve() đến muộn hoặc release() lặp, giữ nguyên
+    RELEASED --> [*]
+    REJECTED --> [*]
+    note right of RESERVED
+        Payload khác với bản ghi đã lưu
+        của cùng orderId trả 409
+    end note
