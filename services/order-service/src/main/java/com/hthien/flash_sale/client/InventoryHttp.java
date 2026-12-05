@@ -1,5 +1,7 @@
 package com.hthien.flash_sale.client;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -7,7 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
@@ -22,8 +24,11 @@ public class InventoryHttp {
             @Value("${inventory.connect-timeout-ms:500}") int connectMs,
             @Value("${inventory.read-timeout-ms:2000}") int readMs) {
         if (connectMs <= 0 || readMs <= 0) throw new IllegalArgumentException("Positive HTTP timeouts required");
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(connectMs);
+        // java.net.http keeps a pool of keep-alive connections per host; HttpURLConnection kept only 5,
+        // so 100-200 concurrent purchases kept opening new TCP connections to Inventory.
+        var http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofMillis(connectMs)).build();
+        var factory = new JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(readMs);
         clients = Arrays.stream(urls.split(",")).map(String::trim).filter(url -> !url.isEmpty())
             .map(url -> builder.clone().baseUrl(url).requestFactory(factory).build()).toList();
