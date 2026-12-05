@@ -4,7 +4,24 @@ Thực hiện [kế hoạch cải thiện thông lượng](../../../docs/benchma
 
 CPU lấy từ `usage_usec` của cgroup v2 mỗi giây trong lúc k6 chạy (cùng bộ đếm mà `docker stats` dùng). 100% = một CPU đầy. Ô CPU là trung vị theo giây của từng lượt, rồi lấy trung vị của 3 lượt. Trần CPU: order 100% (B0–B2) hoặc 2 × 100% (B3), inventory 2 × 100% (B0–B2) hoặc 2 × 50% (B3), order_db 100%.
 
-## Ablation ATOMIC
+## Ablation khi JVM đã nóng (số chính)
+
+[long-ablation/](long-ablation/README.md): ATOMIC 200 VU, làm nóng 300 giây ở 200 VU, rồi 5 lượt × 60 giây. Monolith chạy xen kẽ trong cùng phiên với từng bước. Trình duyệt đóng suốt đợt. Cả 30 lượt đo và 6 lượt làm nóng đều qua đối soát.
+
+| Bước | Hai dịch vụ, xác nhận/s (min–max) | CPU % Order / Inventory a+b / order_db | Monolith cùng phiên (min–max) | CPU % mono-a + mono-b / mono-db |
+|---|---:|---|---:|---|
+| B0 | 586,6 (578,3–613,7) | 100 / 22+22 / 72 | 1.908,3 (1.835,8–1.924,9) | 150+136 / 193 |
+| B2 | 1.047,1 (1.006,7–1.080,9) | 100 / 32+32 / 84 | 1.887,1 (1.843,5–1.926,3) | 150+135 / 191 |
+| B3 | 1.108,3 (999,3–1.141,0) | 64+63 / 37+36 / 99 | 1.852,5 (1.830,8–1.910,0) | 135+150 / 190 |
+
+- **B0 → B3: 586,6 → 1.108,3, gấp 1,89 lần.**
+- **B2 đem lại khoảng 88% mức tăng** (+460,5). Ở B0 và B2, Order đều ở 100% của 1 CPU. Bỏ các lệnh đọc Hibernate thừa làm mỗi đơn tốn ít CPU Order hơn.
+- **Order thứ hai đem lại khoảng 12%** (+61,2). Khoảng min–max của B2 và B3 chồng lên nhau, nên phần này nằm trong độ dao động. Ở B3, order_db dùng 99% của 1 CPU và trở thành giới hạn.
+- **Mức tăng khi nóng nhỏ hơn nhiều so với khi lạnh.** Ở lượt 10 giây (bảng lịch sử dưới đây), B0 → B3 là 216,6 → 667,7, gấp 3,08 lần, và Order thứ hai chiếm 45% mức tăng. Số báo cáo là số khi đã nóng.
+
+## Lịch sử: ablation ATOMIC với lượt 10 giây
+
+Các số trong mục này đo bằng giao thức lạnh: làm nóng 15 giây ở 100 VU, rồi 3 lượt 10 giây ở mỗi mức VU. JVM chưa nóng hẳn, nên số thấp hơn, dao động giữa các đợt, và phóng đại phần đóng góp của Order thứ hai. Mục này giữ lại để ghi quá trình tìm nút cổ chai. Commit `987f146` và `94f5a33` là hash trước khi viết lại lịch sử nhánh. Cây mã của chúng giống hệt `c1a87f7` và `31fe795` trên nhánh hiện tại.
 
 | Thư mục | Commit mã đo | Thay đổi |
 |---|---|---|
@@ -35,9 +52,11 @@ CPU lấy từ `usage_usec` của cgroup v2 mỗi giây trong lúc k6 chạy (c�
 - **B2 tăng lớn nhất.** Bỏ lệnh SELECT theo khóa (Hibernate) trước INSERT và bỏ giao dịch đọc lại `get()` (Hibernate nạp order, product, items). Kết quả tăng ×2,1–2,3. Order vẫn 100% CPU, vì phần tốn CPU là lớp ORM chứ không phải lượt mạng tới DB. JSON không đổi: [so sánh trước/sau](B2-json-contract/).
 - **B3.** Order hết bão hòa (39–73% mỗi node). Inventory chạm trần 0,5 CPU nên trở thành giới hạn mới. order_db lên 59–64%. Biến thể tùy chọn "order_db 2 CPU" không chạy, vì order_db chưa phải giới hạn.
 
-Ở B3 đợt ablation, 200 VU đạt 667,7 xác nhận/s. Chiến dịch đầy đủ ngay sau đó, cùng mã và cấu hình, đo được 560,1 (min–max 508,5–596,0). Hai số đều là số đo thật. Chênh lệch giữa hai đợt cho thấy độ dao động ngắn hạn của phép đo 10 giây. Số dùng để báo cáo là số của chiến dịch đầy đủ.
+Ở B3 đợt ablation, 200 VU đạt 667,7 xác nhận/s. Chiến dịch đầy đủ ngay sau đó, cùng mã và cấu hình, đo được 560,1 (min–max 508,5–596,0). Hai số đều là số đo thật. Chênh lệch giữa hai đợt cho thấy độ dao động ngắn hạn của phép đo 10 giây. Số dùng để báo cáo hiện là số khi đã nóng ([ở trên](#ablation-khi-jvm-đã-nóng-số-chính)).
 
-## Chiến dịch đầy đủ ở cấu hình B3
+## Chiến dịch đầy đủ ở cấu hình B3 (lượt 10 giây)
+
+Chiến dịch này dùng giao thức lạnh như mục lịch sử ở trên. Nó vẫn là phép đo duy nhất phủ cả 4 chế độ và 3 mức VU, và là nguồn của số liệu đối soát (72 lượt, 0 sai lệch). Không đặt các số thông lượng ở đây cạnh số khi đã nóng.
 
 [full/](full/): 4 chế độ × 3 VU × 3 lượt × 2 kiến trúc = 72 lượt độc lập và 8 lượt làm nóng. Tổng 323.406 yêu cầu HTTP, cả 72 lượt đều qua đối soát.
 
@@ -135,7 +154,7 @@ python3 -B load-test/benchmark/run.py DIR --modes ATOMIC --vus 200 --reps 5 --se
 
 Rest: 926,0 (487,0–1089,5, rộng 65% trung vị). Mono: 1582,5 (555,2–1760,4, rộng 76% trung vị). Khoảng min–max rộng hơn lượt 10 giây, nhưng do xu hướng tăng, không phải nhiễu ngẫu nhiên.
 
-**Làm nóng 300 giây** ([long-atomic-200-warm300/](long-atomic-200-warm300/)). Đây là đợt thêm, không có trong yêu cầu ban đầu. Đợt này chạy để kiểm tra số có đứng lại sau khi làm nóng đủ hay không. Trong đợt này, trình duyệt của người dùng được mở lại trên máy đo (từ đầu đợt).
+**Làm nóng 300 giây** ([long-atomic-200-warm300/](long-atomic-200-warm300/)). Đây là đợt thêm, không có trong yêu cầu ban đầu. Đợt này chạy để kiểm tra số có đứng lại sau khi làm nóng đủ hay không. Trong đợt này, trình duyệt của người dùng được mở lại trên máy đo (từ đầu đợt). Cấu hình B3 được đo lại với trình duyệt đóng trong [long-ablation/B3](long-ablation/README.md): 1.108,3 (999,3–1.141,0), monolith 1.852,5.
 
 | Lượt | Chế độ | Kiến trúc | Xác nhận/s | HTTP p50/p95 (ms) | CPU % của 1 lõi, trung vị theo giây |
 |---|---|---|---:|---:|---|
@@ -173,4 +192,4 @@ PESSIMISTIC: 1604,6 (595,2–1854,2, rộng 78% trung vị). ATOMIC đo cùng qu
 
 ## Tệp
 
-Mỗi thư mục `MODE-VU-LẦN-KIẾN_TRÚC` có `summary.json`, `result.json` và `cpu.json` (chuỗi CPU theo giây cho từng container). Mỗi thư mục bước có `results.json` (số đo và kết quả đối soát của mọi lượt) và `environment.json`. Mẫu k6 thô và ảnh chụp SQL (`*.xz`) của 72 lượt độc lập trong `full/` không lưu trong Git. Chúng được đóng gói thành `raw-samples-full.tar` (khoảng 43 MB) để đính kèm GitHub Release. Đối chiếu bằng `full/raw-files.sha256` sau khi giải nén vào thư mục này. Mẫu thô của các đợt ablation chỉ được giữ trên máy đo. `full/application.sha256` ghi checksum mã ứng dụng tại commit đo.
+Mỗi thư mục `MODE-VU-LẦN-KIẾN_TRÚC` có `summary.json`, `result.json` và `cpu.json` (chuỗi CPU theo giây cho từng container). Mỗi thư mục bước có `results.json` (số đo và kết quả đối soát của mọi lượt) và `environment.json`. Mẫu k6 thô và ảnh chụp SQL (`*.xz`) của 72 lượt độc lập trong `full/` không lưu trong Git. Chúng được đóng gói thành `raw-samples-full.tar` (khoảng 43 MB) để đính kèm GitHub Release. Đối chiếu bằng `full/raw-files.sha256` sau khi giải nén vào thư mục này. Mẫu thô của các đợt ablation và các lượt dài, gồm `long-ablation/`, chỉ được giữ trên máy đo. `full/application.sha256` ghi checksum mã ứng dụng tại commit đo.
