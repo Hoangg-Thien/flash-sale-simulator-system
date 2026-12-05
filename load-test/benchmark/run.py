@@ -8,6 +8,7 @@ import os
 import platform
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -19,7 +20,15 @@ from verify_databases import verify
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output", type=Path)
 parser.add_argument("--seconds", type=int, default=10)
+parser.add_argument("--modes", default="ATOMIC,PESSIMISTIC,OPTIMISTIC,REDIS")
+parser.add_argument("--archs", default="mono,rest")
 args = parser.parse_args()
+modes = [m.strip().upper() for m in args.modes.split(",") if m.strip()]
+archs = [a.strip() for a in args.archs.split(",") if a.strip()]
+if not modes or set(modes) - {"ATOMIC", "PESSIMISTIC", "OPTIMISTIC", "REDIS"}:
+    parser.error("--modes")
+if not archs or set(archs) - {"mono", "rest"}:
+    parser.error("--archs")
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=False)
 project = "k6-" + uuid.uuid4().hex[:10]
@@ -51,6 +60,58 @@ def sql(service, query):
     )
 
 
+# CPU-tracked containers per architecture (compose service names).
+CPU_SERVICES = {
+    "mono": ("mono-a", "mono-b", "mono-db", "mono-redis"),
+    "rest": ("order", "inventory-a", "inventory-b", "order-db", "inventory-db", "dist-redis"),
+}
+
+
+def cgroup_usage(container_id):
+    """Cumulative CPU time in microseconds (cgroup v2, systemd driver)."""
+    path = Path(f"/sys/fs/cgroup/system.slice/docker-{container_id}.scope/cpu.stat")
+    for line in path.read_text().splitlines():
+        name, value = line.split()
+        if name == "usage_usec":
+            return int(value)
+    raise ValueError(f"usage_usec missing in {path}")
+
+
+class CpuSampler(threading.Thread):
+    """Samples cgroup CPU counters every second while k6 runs; 100% == one full CPU."""
+
+    def __init__(self, arch):
+        super().__init__(daemon=True)
+        self.ids = {s: run([*compose, "ps", "-q", s]) for s in CPU_SERVICES[arch]}
+        self.stop = threading.Event()
+        self.samples = []
+
+    def read(self):
+        return time.monotonic(), {s: cgroup_usage(i) for s, i in self.ids.items()}
+
+    def run(self):
+        self.first = self.read()
+        while not self.stop.wait(1):
+            self.samples.append(self.read())
+
+    def finish(self):
+        self.stop.set()
+        self.join()
+        last = self.read()
+        series = {s: [] for s in self.ids}
+        prev = self.first
+        for point in self.samples:
+            for s in self.ids:
+                series[s].append(round((point[1][s] - prev[1][s]) / ((point[0] - prev[0]) * 1e4), 1))
+            prev = point
+        wall = last[0] - self.first[0]
+        mean = {s: round((last[1][s] - self.first[1][s]) / (wall * 1e4), 1) for s in self.ids}
+        peak = {s: max(v, default=0.0) for s, v in series.items()}
+        steady = {s: (sorted(v)[len(v) // 2] if v else 0.0) for s, v in series.items()}
+        return {"unit": "percent of one CPU", "interval_s": 1, "wall_s": round(wall, 2),
+                "mean": mean, "median_1s": steady, "max_1s": peak, "series": series}
+
+
 def rows(service, query):
     return json.loads(sql(service, f"SELECT coalesce(json_agg(t),'[]') FROM ({query}) t"))
 
@@ -77,6 +138,8 @@ def trial(arch, mode, vus, rep, seconds):
     folder.mkdir()
     reset(arch)
     urls = "http://order:8080" if arch == "rest" else "http://mono-a:8080,http://mono-b:8080"
+    sampler = CpuSampler(arch)
+    sampler.start()
     with (folder / "console.txt").open("w") as log:
         subprocess.run(
             [
@@ -112,6 +175,8 @@ def trial(arch, mode, vus, rep, seconds):
             stdout=log,
             stderr=log,
         )
+    cpu = sampler.finish()
+    (folder / "cpu.json").write_text(json.dumps(cpu, indent=2))
     dist = arch == "rest"
     db = "order-db" if dist else "mono-db"
     deadline = time.monotonic() + 90
@@ -216,6 +281,8 @@ def trial(arch, mode, vus, rep, seconds):
         "accepted_to_terminal_ms": delays,
         "unmatched_202": counts["202"] - len(delays),
         "latency_ms": metrics["http_req_duration"]["values"],
+        "cpu_mean_pct": cpu["mean"],
+        "cpu_median_1s_pct": cpu["median_1s"],
         "verification": checked,
         "stock_remaining": remaining,
         "balance_delta": sum(opening.values()) - purchased_units - remaining,
@@ -261,16 +328,18 @@ try:
     env["k6"] = run(["docker", "run", "--rm", "grafana/k6:1.0.0", "version"])
     env["compose"] = run(["docker", "compose", "version"])
     env["warmup"] = {"vus": 100, "seconds": 15}
+    env["modes"] = modes
+    env["archs"] = archs
     (out / "environment.json").write_text(json.dumps(env, indent=2))
-    for mode in ("ATOMIC", "PESSIMISTIC", "OPTIMISTIC", "REDIS"):
+    for mode in modes:
         os.environ["MODE"] = mode
         # Recreate every JVM and both data topologies for symmetric JIT/cache warm-up.
         run([*compose, "up", "-d", "--wait", "--force-recreate"])
-        for arch in ("mono", "rest"):
+        for arch in archs:
             trial(arch, mode, 100, 0, 15)
         for vus in (20, 100, 200):
             for rep in (1, 2, 3):
-                for arch in ("mono", "rest") if rep % 2 else ("rest", "mono"):
+                for arch in archs if rep % 2 else archs[::-1]:
                     trial(arch, mode, vus, rep, args.seconds)
 finally:
     subprocess.run([*compose, "down", "-v"], check=True)
